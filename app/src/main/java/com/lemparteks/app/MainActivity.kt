@@ -432,7 +432,7 @@ class MainActivity : Activity() {
                 try {
                     onClick()
                 } catch (t: Throwable) {
-                    toast("Terjadi kesalahan: ${t.message}")
+                    toast("Terjadi kesalahan: ${t.javaClass.simpleName}: ${t.message}")
                 }
             }
         }
@@ -527,7 +527,7 @@ class MainActivity : Activity() {
         content.addView(listCard, topParams(8))
 
         content.addView(
-            bodyText("Tema mengikuti sistem. Lempar Teks 1.2, lokal, tanpa akun.", muted, 12f)
+            bodyText("Tema mengikuti sistem. Lempar Teks 1.3, lokal, tanpa akun.", muted, 12f)
                 .apply { gravity = Gravity.CENTER },
             topParams(16)
         )
@@ -582,7 +582,7 @@ class MainActivity : Activity() {
                     iconButtonView.text = emoji
                     emojiGrid.visibility = View.GONE
                 } catch (t: Throwable) {
-                    toast("Terjadi kesalahan: ${t.message}")
+                    toast("Terjadi kesalahan: ${t.javaClass.simpleName}: ${t.message}")
                 }
             }
             emojiGrid.addView(btn, GridLayout.LayoutParams().apply {
@@ -1007,7 +1007,7 @@ class MainActivity : Activity() {
                 try {
                     onClick()
                 } catch (t: Throwable) {
-                    toast("Terjadi kesalahan: ${t.message}")
+                    toast("Terjadi kesalahan: ${t.javaClass.simpleName}: ${t.message}")
                 }
             }
         }
