@@ -22,7 +22,7 @@ Prinsip inti:
 ## 2. Alur Utama
 
 1. User membuka Lempar Teks dari launcher, Android Sharesheet, atau menu seleksi teks.
-2. Jika ada teks yang dibagikan, teks itu mengisi kotak input dan tetap bisa diedit.
+2. Jika dibuka dari Sharesheet/seleksi teks, aplikasi TIDAK masuk ke Dashboard: langsung muncul daftar Action "Buka Dengan" untuk teks yang dibagikan. Batal/Back menutup aplikasi kembali ke aplikasi asal; selesai membuka tujuan juga menutup aplikasi.
 3. User mengetik, menempel, atau mengedit teks.
 4. User menekan tombol GO.
 5. Muncul dialog pemilihan Action di atas halaman input. Daftar Action tidak ditampilkan sebelum GO ditekan.
@@ -33,8 +33,8 @@ Prinsip inti:
 ## 3. Titik Masuk (Entry Points)
 
 - **Launcher** (`ACTION_MAIN`): halaman input kosong.
-- **Sharesheet** (`ACTION_SEND`, `text/plain`): isi input dari `EXTRA_TEXT` apa adanya, termasuk jika berisi campuran teks dan URL. Jangan memotong atau menebak isi teks.
-- **Seleksi teks** (`ACTION_PROCESS_TEXT`, `text/plain`): isi input dari teks yang diseleksi user di aplikasi lain.
+- **Sharesheet** (`ACTION_SEND`, `text/plain`): langsung tampilkan daftar Action "Buka Dengan" untuk `EXTRA_TEXT` apa adanya, termasuk jika berisi campuran teks dan URL. Jangan memotong atau menebak isi teks, dan jangan masuk ke Dashboard dulu.
+- **Seleksi teks** (`ACTION_PROCESS_TEXT`, `text/plain`): langsung tampilkan daftar Action "Buka Dengan" untuk teks yang diseleksi user di aplikasi lain.
 
 Catatan: share dari aplikasi seperti Instagram sering hanya mengirim URL, bukan caption. Lempar Teks tidak menjanjikan judul atau nama produk terisi otomatis dari link saja.
 
@@ -202,7 +202,7 @@ MVP dianggap selesai jika:
 
 1. User dapat mengetik teks, menekan GO, memilih Google, dan hasil pencarian terbuka dengan kata kunci yang benar ter-encode.
 2. User dapat menambah Custom Action marketplace dan deep link custom, mengedit, menghapus, dan mengurutkannya.
-3. Lempar Teks muncul di Sharesheet dan menu seleksi teks, dan teks yang dibagikan mengisi input.
+3. Lempar Teks muncul di Sharesheet dan menu seleksi teks, dan memilihnya langsung menampilkan daftar Action tanpa masuk ke Dashboard.
 4. Template tidak valid dan skema terblokir tidak dapat disimpan, dengan pesan kesalahan yang jelas.
 5. Deep link yang gagal tidak membuat aplikasi crash dan tidak menghilangkan teks input.
 6. Seluruh unit test lolos dan build GitHub Actions hijau menghasilkan APK debug yang dapat diinstall.

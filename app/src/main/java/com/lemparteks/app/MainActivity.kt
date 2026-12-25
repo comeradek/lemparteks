@@ -52,6 +52,14 @@ class MainActivity : Activity() {
     private var inputText: String = ""
     private var screen: Int = SCREEN_DASHBOARD
     private var editingId: Long = -1L
+
+    /**
+     * True jika dibuka lewat share / seleksi teks dari aplikasi lain.
+     * Dalam mode ini aplikasi TIDAK masuk ke Dashboard: langsung tampil
+     * daftar aksi "Buka Dengan", dan Batal/Back/selesai membuka tujuan
+     * akan menutup aplikasi kembali ke aplikasi asal.
+     */
+    private var shareMode: Boolean = false
     private var opening: Boolean = false
 
     // Draft form edit, supaya tidak hilang saat pindah ke layar konfirmasi.
@@ -94,11 +102,14 @@ class MainActivity : Activity() {
         } catch (t: Throwable) {
             // Dashboard tetap harus terbuka walau seed gagal.
         }
-        inputText = savedInstanceState?.getString(KEY_TEXT)
-            ?: intentText(intent)
-            ?: ""
-        screen = savedInstanceState?.getInt(KEY_SCREEN, SCREEN_DASHBOARD)
-            ?: SCREEN_DASHBOARD
+        val shared = intentText(intent)
+        inputText = savedInstanceState?.getString(KEY_TEXT) ?: shared ?: ""
+        shareMode = savedInstanceState?.getBoolean(KEY_SHARE_MODE)
+            ?: (shared != null && shared.isNotBlank())
+        screen = savedInstanceState?.getInt(
+            KEY_SCREEN,
+            if (shareMode) SCREEN_PICKER else SCREEN_DASHBOARD
+        ) ?: if (shareMode) SCREEN_PICKER else SCREEN_DASHBOARD
         editingId = savedInstanceState?.getLong(KEY_EDITING, -1L) ?: -1L
         registerBackCallback()
         render()
@@ -107,9 +118,16 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (intent.action == Intent.ACTION_MAIN) {
+            shareMode = false
+            screen = SCREEN_DASHBOARD
+            render()
+            return
+        }
         intentText(intent)?.let {
             inputText = it
-            screen = SCREEN_DASHBOARD
+            shareMode = it.isNotBlank()
+            screen = if (shareMode) SCREEN_PICKER else SCREEN_DASHBOARD
             render()
         }
     }
@@ -119,6 +137,7 @@ class MainActivity : Activity() {
         outState.putString(KEY_TEXT, inputText)
         outState.putInt(KEY_SCREEN, screen)
         outState.putLong(KEY_EDITING, editingId)
+        outState.putBoolean(KEY_SHARE_MODE, shareMode)
     }
 
     @Deprecated("Deprecated in Java")
@@ -141,7 +160,10 @@ class MainActivity : Activity() {
     private fun goBack(): Boolean = when (screen) {
         SCREEN_SETTINGS -> { screen = SCREEN_DASHBOARD; render(); true }
         SCREEN_EDIT -> { clearDraft(); screen = SCREEN_SETTINGS; render(); true }
-        SCREEN_PICKER -> { screen = SCREEN_DASHBOARD; render(); true }
+        // Dari share: Back menutup aplikasi, kembali ke aplikasi asal.
+        SCREEN_PICKER -> if (shareMode) false else {
+            screen = SCREEN_DASHBOARD; render(); true
+        }
         SCREEN_CONFIRM -> { screen = pendingReturn; render(); true }
         SCREEN_ERROR -> { screen = errorReturn; render(); true }
         else -> false
@@ -189,6 +211,7 @@ class MainActivity : Activity() {
 
     private fun intentText(intent: Intent?): String? = when (intent?.action) {
         Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
+            ?: intent.getStringExtra(Intent.EXTRA_SUBJECT)
         Intent.ACTION_PROCESS_TEXT ->
             intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
         else -> null
@@ -198,6 +221,7 @@ class MainActivity : Activity() {
 
     private fun showDashboard() {
         screen = SCREEN_DASHBOARD
+        shareMode = false
         val root = screenRoot()
         val content = column()
 
@@ -224,7 +248,7 @@ class MainActivity : Activity() {
             gravity = Gravity.TOP or Gravity.START
             setBackgroundColor(Color.TRANSPARENT)
             setPadding(0, 0, 0, 0)
-            minLines = 5
+            minLines = 4
             maxLines = 8
         }
         inputCard.addView(input)
@@ -300,11 +324,16 @@ class MainActivity : Activity() {
 
     private fun showPicker() {
         screen = SCREEN_PICKER
-        val root = screenRoot()
+        // Latar redup seperti dialog di atas aplikasi asal (referensi user).
+        val root = screenRoot(
+            backgroundColor = if (isNight) Color.BLACK else rgb(88, 94, 102)
+        )
         val content = column()
         val actions = store.list().filter { it.enabled }
 
-        val cardView = cardLayout(padding = 20)
+        val cardView = cardLayout(padding = 20).apply {
+            elevation = dp(8).toFloat()
+        }
         cardView.addView(titleText("Buka Dengan", 20f))
         cardView.addView(
             bodyText(inputText.trim(), muted, 13f).apply {
@@ -353,11 +382,13 @@ class MainActivity : Activity() {
 
         val footer = row().apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
         footer.addView(textButton("BATAL") {
-            screen = SCREEN_DASHBOARD; render()
+            if (shareMode) finish() else {
+                screen = SCREEN_DASHBOARD; render()
+            }
         })
         cardView.addView(footer, topParams(8))
 
-        content.addView(cardView, topParams(12))
+        content.addView(cardView, topParams(36))
         root.addView(scrollOf(content), fillParams())
         setContentView(root)
     }
@@ -373,10 +404,14 @@ class MainActivity : Activity() {
         rowView.addView(iconTile(action.icon, 48), fixedParams(48, 48))
 
         val texts = column()
-        texts.addView(bodyText(action.name, fg, 16f)
-            .apply { setTypeface(Typeface.DEFAULT, Typeface.BOLD) })
+        texts.addView(bodyText(action.name, fg, 16f).apply {
+            setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        })
         texts.addView(
             bodyText(if (action.isDefault) "Default" else "Custom Action", muted, 12f)
+                .apply { maxLines = 1 }
         )
         rowView.addView(texts, weightParams(leftMargin = 12, rightMargin = 8))
 
@@ -443,6 +478,7 @@ class MainActivity : Activity() {
 
     private fun showSettings() {
         screen = SCREEN_SETTINGS
+        shareMode = false
         val root = screenRoot()
         val content = column()
 
@@ -527,7 +563,7 @@ class MainActivity : Activity() {
         content.addView(listCard, topParams(8))
 
         content.addView(
-            bodyText("Tema mengikuti sistem. Lempar Teks 1.3, lokal, tanpa akun.", muted, 12f)
+            bodyText("Tema mengikuti sistem. Lempar Teks 1.4, lokal, tanpa akun.", muted, 12f)
                 .apply { gravity = Gravity.CENTER },
             topParams(16)
         )
@@ -659,6 +695,8 @@ class MainActivity : Activity() {
                 templateField.requestFocus()
             }.apply {
                 textSize = 12f
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
                 minimumHeight = dp(40)
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
                 setPadding(dp(10), dp(6), dp(10), dp(6))
@@ -849,7 +887,11 @@ class MainActivity : Activity() {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
             opening = false
-            // Berhasil: kembali ke Dashboard (atau tetap di form edit untuk Uji Buka).
+            if (shareMode && returnTo != SCREEN_EDIT) {
+                // Selesai melempar: tutup, kembali ke aplikasi asal.
+                finish()
+                return
+            }
             screen = if (returnTo == SCREEN_EDIT) SCREEN_EDIT else SCREEN_DASHBOARD
             render()
         } catch (t: Throwable) {
@@ -868,6 +910,10 @@ class MainActivity : Activity() {
         }
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(fallback)))
+            if (shareMode && returnTo != SCREEN_EDIT) {
+                finish()
+                return
+            }
             screen = if (returnTo == SCREEN_EDIT) SCREEN_EDIT else SCREEN_DASHBOARD
             render()
         } catch (t: Throwable) {
@@ -923,9 +969,10 @@ class MainActivity : Activity() {
         }
 
     /** Root dengan padding aman dari status bar / navigation bar / keyboard. */
-    private fun screenRoot(): LinearLayout = LinearLayout(this).apply {
+    private fun screenRoot(backgroundColor: Int? = null): LinearLayout =
+        LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setBackgroundColor(bg)
+        setBackgroundColor(backgroundColor ?: bg)
         setPadding(dp(16), dp(12), dp(16), dp(12))
         setOnApplyWindowInsetsListener { view, insets ->
             val left: Int
@@ -964,6 +1011,7 @@ class MainActivity : Activity() {
 
     private fun cardLayout(padding: Int = 16): LinearLayout = column().apply {
         background = rounded(card, 16)
+        elevation = dp(1).toFloat()
         setPadding(dp(padding), dp(padding), dp(padding), dp(padding))
     }
 
@@ -1014,6 +1062,7 @@ class MainActivity : Activity() {
 
     private fun primaryButton(label: String, onClick: () -> Unit): Button =
         baseButton(label, onClick).apply {
+            minimumHeight = dp(52)
             setTextColor(Color.WHITE)
             setTypeface(Typeface.DEFAULT, Typeface.BOLD)
             background = rounded(primary, 12)
@@ -1131,6 +1180,7 @@ class MainActivity : Activity() {
         private const val KEY_TEXT = "input_text"
         private const val KEY_SCREEN = "screen"
         private const val KEY_EDITING = "editing_id"
+        private const val KEY_SHARE_MODE = "share_mode"
         private const val PREFS = "lemparteks_prefs"
         private const val KEY_CRASH = "crash_log"
 
