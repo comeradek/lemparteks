@@ -13,7 +13,8 @@ data class CustomAction(
     val fallbackUrl: String?,
     val sortOrder: Int,
     val trustedScheme: Boolean,
-    val isDefault: Boolean
+    val isDefault: Boolean,
+    val enabled: Boolean = true
 )
 
 /**
@@ -37,6 +38,7 @@ class ActionStore(context: Context) :
                 sort_order INTEGER NOT NULL,
                 trusted_scheme INTEGER NOT NULL DEFAULT 0,
                 is_default INTEGER NOT NULL DEFAULT 0,
+                enabled INTEGER NOT NULL DEFAULT 1,
                 created_at INTEGER NOT NULL,
                 updated_at INTEGER NOT NULL
             )
@@ -45,8 +47,16 @@ class ActionStore(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Versi 1 adalah versi pertama. Migrasi ditambahkan di sini nanti,
-        // tanpa menghapus data user.
+        // Migrasi tanpa menghapus data user.
+        if (oldVersion < 2) {
+            try {
+                db.execSQL(
+                    "ALTER TABLE actions ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1"
+                )
+            } catch (e: Exception) {
+                // Kolom mungkin sudah ada; abaikan.
+            }
+        }
     }
 
     /** Seed Action bawaan Google hanya sekali, pada instalasi pertama. */
@@ -67,7 +77,7 @@ class ActionStore(context: Context) :
     private fun insertDefaultGoogle() {
         insert(
             name = "Google",
-            icon = "\uD83D\uDD0E",
+            icon = "\uD83C\uDF10",
             template = "https://www.google.com/search?q={encoded}",
             fallbackUrl = null,
             isDefault = true
@@ -95,7 +105,10 @@ class ActionStore(context: Context) :
                         ) == 1,
                         isDefault = cursor.getInt(
                             cursor.getColumnIndexOrThrow("is_default")
-                        ) == 1
+                        ) == 1,
+                        enabled = cursor.getColumnIndex("enabled").let { idx ->
+                            idx < 0 || cursor.getInt(idx) == 1
+                        }
                     )
                 )
             }
@@ -120,6 +133,7 @@ class ActionStore(context: Context) :
             put("sort_order", nextOrder)
             put("trusted_scheme", 0)
             put("is_default", if (isDefault) 1 else 0)
+            put("enabled", 1)
             put("created_at", now)
             put("updated_at", now)
         }
@@ -148,6 +162,14 @@ class ActionStore(context: Context) :
     fun setTrusted(id: Long, trusted: Boolean) {
         val values = ContentValues().apply {
             put("trusted_scheme", if (trusted) 1 else 0)
+            put("updated_at", System.currentTimeMillis())
+        }
+        writableDatabase.update("actions", values, "id = ?", arrayOf(id.toString()))
+    }
+
+    fun setEnabled(id: Long, enabled: Boolean) {
+        val values = ContentValues().apply {
+            put("enabled", if (enabled) 1 else 0)
             put("updated_at", System.currentTimeMillis())
         }
         writableDatabase.update("actions", values, "id = ?", arrayOf(id.toString()))
@@ -185,7 +207,7 @@ class ActionStore(context: Context) :
 
     companion object {
         private const val DB_NAME = "lemparteks.db"
-        private const val DB_VERSION = 1
+        private const val DB_VERSION = 2
         private const val PREFS = "lemparteks_prefs"
         private const val KEY_SEEDED = "seeded_v1"
     }

@@ -1,11 +1,11 @@
 package com.lemparteks.app
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
@@ -14,6 +14,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.text.Editable
+import android.text.InputType
 import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
@@ -25,44 +26,82 @@ import android.widget.EditText
 import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import java.io.PrintWriter
+import java.io.StringWriter
 
 /**
- * Lempar Teks: dua halaman saja, Dashboard dan Pengaturan (gear).
- * UI dibangun programatis dengan Views bawaan framework, gaya Mono Kotak:
- * hitam-putih, monospace, sudut kotak, garis tegas. Tanpa library UI.
+ * Lempar Teks.
+ *
+ * Tampilan mengikuti referensi user: latar abu terang, kartu putih membulat,
+ * tombol utama biru, tombol sekunder abu-biru, ikon di tile membulat,
+ * daftar aksi dengan edit/naik/turun + toggle, dialog "Buka Dengan".
+ *
+ * Semua layar (Dashboard, Pengaturan, Aksi Baru/Edit, Buka Dengan,
+ * konfirmasi, error) adalah state di satu Activity ini. Tidak memakai
+ * AlertDialog sama sekali, supaya tidak ada jalur force close dari dialog.
+ * Semua klik dibungkus catch Throwable: error jadi pesan, bukan crash.
+ * Jika tetap crash, stack trace disimpan dan ditampilkan di Dashboard
+ * pada pembukaan berikutnya untuk dikirim ke pengembang.
  */
 class MainActivity : Activity() {
 
     private lateinit var store: ActionStore
     private var inputText: String = ""
-    private var onSettingsPage: Boolean = false
+    private var screen: Int = SCREEN_DASHBOARD
+    private var editingId: Long = -1L
     private var opening: Boolean = false
+
+    // Draft form edit, supaya tidak hilang saat pindah ke layar konfirmasi.
+    private var draftName: String? = null
+    private var draftIcon: String? = null
+    private var draftTemplate: String? = null
+    private var draftFallback: String? = null
+
+    // Data layar konfirmasi / error.
+    private var pendingUrl: String = ""
+    private var pendingFallback: String? = null
+    private var pendingActionId: Long = -1L
+    private var pendingReturn: Int = SCREEN_DASHBOARD
+    private var errorMessage: String = ""
+    private var errorUrl: String = ""
+    private var errorReturn: Int = SCREEN_DASHBOARD
 
     private val isNight: Boolean
         get() = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
 
-    private val bg get() = if (isNight) Color.BLACK else Color.WHITE
-    private val fg get() = if (isNight) Color.WHITE else Color.BLACK
-    private val muted get() = if (isNight) Color.rgb(170, 170, 170) else Color.rgb(90, 90, 90)
-    private val surface get() = if (isNight) Color.rgb(18, 18, 18) else Color.WHITE
+    private val bg get() = if (isNight) rgb(15, 19, 24) else rgb(238, 241, 245)
+    private val card get() = if (isNight) rgb(26, 33, 43) else Color.WHITE
+    private val fg get() = if (isNight) rgb(242, 245, 248) else rgb(20, 24, 29)
+    private val muted get() = if (isNight) rgb(154, 167, 181) else rgb(104, 112, 124)
+    private val primary get() = if (isNight) rgb(46, 124, 214) else rgb(23, 99, 198)
+    private val secondary get() = if (isNight) rgb(38, 49, 62) else rgb(226, 232, 241)
+    private val tile get() = if (isNight) rgb(38, 49, 62) else rgb(231, 236, 243)
+    private val dividerColor get() = if (isNight) rgb(43, 54, 68) else rgb(227, 231, 237)
+    private val danger get() = rgb(198, 40, 40)
+
+    private fun rgb(r: Int, g: Int, b: Int): Int = Color.rgb(r, g, b)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        installCrashLogger()
         store = ActionStore(this)
         try {
             store.seedIfNeeded()
-        } catch (e: Exception) {
+        } catch (t: Throwable) {
             // Dashboard tetap harus terbuka walau seed gagal.
         }
-        registerBackCallback()
         inputText = savedInstanceState?.getString(KEY_TEXT)
             ?: intentText(intent)
             ?: ""
-        onSettingsPage = savedInstanceState?.getBoolean(KEY_SETTINGS) ?: false
-        if (onSettingsPage) showSettings() else showDashboard()
+        screen = savedInstanceState?.getInt(KEY_SCREEN, SCREEN_DASHBOARD)
+            ?: SCREEN_DASHBOARD
+        editingId = savedInstanceState?.getLong(KEY_EDITING, -1L) ?: -1L
+        registerBackCallback()
+        render()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -70,33 +109,81 @@ class MainActivity : Activity() {
         setIntent(intent)
         intentText(intent)?.let {
             inputText = it
-            showDashboard()
+            screen = SCREEN_DASHBOARD
+            render()
         }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(KEY_TEXT, inputText)
-        outState.putBoolean(KEY_SETTINGS, onSettingsPage)
+        outState.putInt(KEY_SCREEN, screen)
+        outState.putLong(KEY_EDITING, editingId)
     }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (onSettingsPage) showDashboard() else super.onBackPressed()
+        if (!goBack()) super.onBackPressed()
     }
 
-    /**
-     * Android 13+ (targetSdk 35) tidak lagi memanggil onBackPressed.
-     * Tanpa callback ini, tombol Back di Pengaturan menutup aplikasi
-     * alih-alih kembali ke Dashboard.
-     */
+    /** Android 13+ tidak memanggil onBackPressed; pakai callback resmi. */
     private fun registerBackCallback() {
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
                 android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT
             ) {
-                if (onSettingsPage) showDashboard() else finish()
+                if (!goBack()) finish()
             }
+        }
+    }
+
+    /** True jika Back ditangani di dalam aplikasi. */
+    private fun goBack(): Boolean = when (screen) {
+        SCREEN_SETTINGS -> { screen = SCREEN_DASHBOARD; render(); true }
+        SCREEN_EDIT -> { clearDraft(); screen = SCREEN_SETTINGS; render(); true }
+        SCREEN_PICKER -> { screen = SCREEN_DASHBOARD; render(); true }
+        SCREEN_CONFIRM -> { screen = pendingReturn; render(); true }
+        SCREEN_ERROR -> { screen = errorReturn; render(); true }
+        else -> false
+    }
+
+    private fun render() {
+        try {
+            when (screen) {
+                SCREEN_SETTINGS -> showSettings()
+                SCREEN_EDIT -> showEdit()
+                SCREEN_PICKER -> showPicker()
+                SCREEN_CONFIRM -> showConfirm()
+                SCREEN_ERROR -> showError()
+                else -> showDashboard()
+            }
+        } catch (t: Throwable) {
+            // Layar darurat: tampilkan error, jangan force close beruntun.
+            val tv = TextView(this).apply {
+                text = "Terjadi kesalahan:\n\n${t.javaClass.simpleName}: ${t.message}"
+                setTextColor(fg)
+                setBackgroundColor(bg)
+                setPadding(dp(20), dp(40), dp(20), dp(20))
+                textSize = 14f
+            }
+            setContentView(tv)
+        }
+    }
+
+    private fun installCrashLogger() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            try {
+                val sw = StringWriter()
+                throwable.printStackTrace(PrintWriter(sw))
+                getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    .edit()
+                    .putString(KEY_CRASH, sw.toString().take(4000))
+                    .commit()
+            } catch (t: Throwable) {
+                // Abaikan, lanjut ke handler bawaan.
+            }
+            previous?.uncaughtException(thread, throwable)
         }
     }
 
@@ -107,465 +194,739 @@ class MainActivity : Activity() {
         else -> null
     }
 
-    // ---------- Halaman 1: Dashboard ----------
+    // ================= Dashboard =================
 
     private fun showDashboard() {
-        onSettingsPage = false
-        val root = verticalRoot()
+        screen = SCREEN_DASHBOARD
+        val root = screenRoot()
+        val content = column()
 
-        val header = horizontalRow()
-        header.addView(titleText("Lempar Teks"), weightParams())
-        header.addView(squareButton("\u2699") { showSettings() }, fixedParams(40, 40))
-        root.addView(header)
+        val header = row()
+        val titles = column()
+        titles.addView(titleText("Lempar Teks", 24f))
+        titles.addView(bodyText("Tempel teks, lempar ke mana saja.", muted, 13f))
+        header.addView(titles, weightParams())
+        header.addView(iconButton("\u2699", card) {
+            screen = SCREEN_SETTINGS; render()
+        }, fixedParams(44, 44))
+        content.addView(header)
 
+        crashCard()?.let { content.addView(it, topParams(14)) }
+
+        val inputCard = cardLayout()
         val input = EditText(this).apply {
             setText(inputText)
             setSelection(text.length)
-            hint = "Tempel teks di sini..."
+            hint = "Tempel atau ketik teks di sini..."
             setHintTextColor(muted)
             setTextColor(fg)
-            typeface = Typeface.MONOSPACE
             textSize = 16f
             gravity = Gravity.TOP or Gravity.START
-            background = border(surface)
-            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setBackgroundColor(Color.TRANSPARENT)
+            setPadding(0, 0, 0, 0)
+            minLines = 5
+            maxLines = 8
         }
-        // Tinggi tetap supaya ringkas, tidak memenuhi seluruh layar.
-        root.addView(input, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(150)
-        ).apply { topMargin = dp(10) })
+        inputCard.addView(input)
+        content.addView(inputCard, topParams(16))
 
-        val tools = horizontalRow()
-        val cleanBtn = plainButton("Bersihkan link") {
+        val tools = row()
+        tools.addView(secondaryButton("Bersihkan link") {
             inputText = TemplateEngine.cleanLinks(input.text.toString())
             input.setText(inputText)
             input.setSelection(input.text.length)
-        }
-        val clearBtn = plainButton("Hapus teks") {
+        }, weightParams(rightMargin = 10))
+        tools.addView(secondaryButton("Hapus teks") {
             inputText = ""
             input.setText("")
-        }
-        tools.addView(cleanBtn, weightParams(rightMargin = 8))
-        tools.addView(clearBtn, weightParams())
-        root.addView(tools, topParams(8))
+        }, weightParams())
+        content.addView(tools, topParams(12))
 
-        val goBtn = primaryButton("GO \u2192") {
-            if (inputText.isNotBlank()) showActionPicker()
+        val goBtn = primaryButton("GO  \u2192") {
+            if (inputText.isNotBlank()) {
+                screen = SCREEN_PICKER
+                render()
+            }
         }
         fun refreshGo() {
             val enabled = inputText.isNotBlank()
             goBtn.isEnabled = enabled
-            goBtn.alpha = if (enabled) 1f else 0.3f
+            goBtn.alpha = if (enabled) 1f else 0.45f
         }
         input.addTextChangedListener(simpleWatcher {
             inputText = it
             refreshGo()
         })
         refreshGo()
-        root.addView(goBtn, topParams(10))
-        root.addView(
-            bodyText("GO menampilkan pilihan Action untuk teks di atas.", muted, 12f),
-            topParams(8)
+        content.addView(goBtn, topParams(12))
+
+        val activeCount = try {
+            store.list().count { it.enabled }
+        } catch (t: Throwable) {
+            0
+        }
+        content.addView(
+            bodyText("$activeCount aksi aktif. Atur di gear kanan atas.", muted, 12f)
+                .apply { gravity = Gravity.CENTER },
+            topParams(10)
         )
 
+        root.addView(scrollOf(content), fillParams())
         setContentView(root)
     }
 
-    // ---------- Dialog Pilih Action ----------
+    private fun crashCard(): View? {
+        val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val log = prefs.getString(KEY_CRASH, null) ?: return null
+        val cardView = cardLayout()
+        cardView.addView(bodyText("Aplikasi sempat crash. Log terakhir:", danger, 13f)
+            .apply { setTypeface(Typeface.DEFAULT, Typeface.BOLD) })
+        cardView.addView(bodyText(log.lineSequence().take(6).joinToString("\n"), muted, 11f),
+            topParams(6))
+        val buttons = row()
+        buttons.addView(secondaryButton("Salin log") {
+            copyToClipboard(log)
+            toast("Log crash disalin. Kirim ke pengembang ya.")
+        }, weightParams(rightMargin = 10))
+        buttons.addView(secondaryButton("Hapus") {
+            prefs.edit().remove(KEY_CRASH).apply()
+            render()
+        }, weightParams())
+        cardView.addView(buttons, topParams(10))
+        return cardView
+    }
 
-    private fun showActionPicker() {
-        val actions = store.list()
+    // ================= Buka Dengan (picker) =================
+
+    private fun showPicker() {
+        screen = SCREEN_PICKER
+        val root = screenRoot()
+        val content = column()
+        val actions = store.list().filter { it.enabled }
+
+        val cardView = cardLayout(padding = 20)
+        cardView.addView(titleText("Buka Dengan", 20f))
+        cardView.addView(
+            bodyText(inputText.trim(), muted, 13f).apply {
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+            },
+            topParams(4)
+        )
+
         if (actions.isEmpty()) {
-            AlertDialog.Builder(this)
-                .setTitle("Belum ada Action")
-                .setMessage("Tambahkan Custom Action dulu di Pengaturan.")
-                .setPositiveButton("Pengaturan") { _, _ -> showSettings() }
-                .setNegativeButton("Batal", null)
-                .show()
-            return
-        }
-
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(10), dp(16), dp(4))
-        }
-        container.addView(bodyText("Untuk teks: ${inputText.trim()}", muted, 13f))
-
-        val listContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-
-        lateinit var dialog: AlertDialog
-        fun rebuild(filter: String) {
-            listContainer.removeAllViews()
-            val shown = actions.filter {
-                filter.isBlank() || it.name.contains(filter, ignoreCase = true)
+            cardView.addView(
+                bodyText("Belum ada aksi aktif. Aktifkan atau buat aksi di Pengaturan.", muted, 14f),
+                topParams(16)
+            )
+            cardView.addView(primaryButton("Ke Pengaturan") {
+                screen = SCREEN_SETTINGS; render()
+            }, topParams(14))
+        } else {
+            val listContainer = column()
+            fun rebuild(filter: String) {
+                listContainer.removeAllViews()
+                val shown = actions.filter {
+                    filter.isBlank() || it.name.contains(filter, ignoreCase = true)
+                }
+                if (shown.isEmpty()) {
+                    listContainer.addView(
+                        bodyText("Tidak ada aksi yang cocok.", muted, 14f), topParams(14)
+                    )
+                }
+                shown.forEachIndexed { index, action ->
+                    if (index > 0) listContainer.addView(divider())
+                    listContainer.addView(actionRow(action, showControls = false) {
+                        openAction(action)
+                    })
+                }
             }
-            if (shown.isEmpty()) {
-                listContainer.addView(bodyText("Tidak ada Action yang cocok.", muted, 14f))
+            if (actions.size > 8) {
+                val search = plainField("Cari aksi...")
+                search.addTextChangedListener(simpleWatcher { rebuild(it) })
+                cardView.addView(search, topParams(12))
+                cardView.addView(divider())
             }
-            for (action in shown) {
-                val preview = TemplateEngine.fill(action.template, inputText)
-                val row = Button(this).apply {
-                    text = "${action.icon}  ${action.name}\n$preview"
-                    isAllCaps = false
-                    typeface = Typeface.MONOSPACE
-                    textSize = 13f
-                    setTextColor(fg)
-                    gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                    background = border(surface)
-                    maxLines = 2
-                    ellipsize = TextUtils.TruncateAt.END
-                    minimumHeight = dp(48)
-                    setPadding(dp(10), dp(8), dp(10), dp(8))
-                    setOnClickListener {
-                        try {
-                            dialog.dismiss()
-                            openAction(action)
-                        } catch (e: Exception) {
-                            toast("Gagal membuka: ${e.message}")
-                        }
+            cardView.addView(listContainer, topParams(8))
+            rebuild("")
+        }
+
+        val footer = row().apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
+        footer.addView(textButton("BATAL") {
+            screen = SCREEN_DASHBOARD; render()
+        })
+        cardView.addView(footer, topParams(8))
+
+        content.addView(cardView, topParams(12))
+        root.addView(scrollOf(content), fillParams())
+        setContentView(root)
+    }
+
+    /** Baris aksi: tile ikon, nama, subjudul, kontrol opsional, toggle opsional. */
+    private fun actionRow(
+        action: CustomAction,
+        showControls: Boolean,
+        onClick: (() -> Unit)? = null
+    ): View {
+        val rowView = row()
+        rowView.setPadding(0, dp(10), 0, dp(10))
+        rowView.addView(iconTile(action.icon, 48), fixedParams(48, 48))
+
+        val texts = column()
+        texts.addView(bodyText(action.name, fg, 16f)
+            .apply { setTypeface(Typeface.DEFAULT, Typeface.BOLD) })
+        texts.addView(
+            bodyText(if (action.isDefault) "Default" else "Custom Action", muted, 12f)
+        )
+        rowView.addView(texts, weightParams(leftMargin = 12, rightMargin = 8))
+
+        if (showControls) {
+            if (!action.isDefault) {
+                rowView.addView(iconButton("\u270E", tile) {
+                    editingId = action.id
+                    clearDraft()
+                    screen = SCREEN_EDIT
+                    render()
+                }, fixedParams(40, 40))
+                rowView.addView(iconButton("\u2303", tile) {
+                    store.move(action.id, -1); render()
+                }, fixedParams(40, 40).apply { leftMargin = dp(6) })
+                rowView.addView(iconButton("\u2304", tile) {
+                    store.move(action.id, 1); render()
+                }, fixedParams(40, 40).apply { leftMargin = dp(6) })
+            }
+            val toggle = Switch(this).apply {
+                isChecked = action.enabled
+                showText = false
+                thumbTintList = ColorStateList(
+                    arrayOf(
+                        intArrayOf(android.R.attr.state_checked),
+                        intArrayOf()
+                    ),
+                    intArrayOf(Color.WHITE, Color.WHITE)
+                )
+                trackTintList = ColorStateList(
+                    arrayOf(
+                        intArrayOf(android.R.attr.state_checked),
+                        intArrayOf()
+                    ),
+                    intArrayOf(primary, if (isNight) rgb(70, 80, 92) else rgb(196, 205, 216))
+                )
+                setOnCheckedChangeListener { _, checked ->
+                    try {
+                        store.setEnabled(action.id, checked)
+                    } catch (t: Throwable) {
+                        toast("Gagal mengubah aksi: ${t.message}")
                     }
                 }
-                listContainer.addView(row, topParams(6))
+            }
+            rowView.addView(toggle, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { leftMargin = dp(10) })
+        }
+
+        if (onClick != null) {
+            rowView.isClickable = true
+            rowView.setOnClickListener {
+                try {
+                    onClick()
+                } catch (t: Throwable) {
+                    toast("Terjadi kesalahan: ${t.message}")
+                }
             }
         }
-
-        if (actions.size > 8) {
-            val search = field("Cari Action...")
-            search.addTextChangedListener(simpleWatcher { rebuild(it) })
-            container.addView(search, topParams(10))
-        }
-        container.addView(listContainer)
-        rebuild("")
-
-        dialog = AlertDialog.Builder(this)
-            .setTitle("Kirim ke mana?")
-            .setView(ScrollView(this).apply { addView(container) })
-            .setNegativeButton("Batal", null)
-            .create()
-        dialog.show()
+        return rowView
     }
 
-    // ---------- Membuka tujuan ----------
-
-    private fun openAction(action: CustomAction) {
-        if (opening) return
-        val url = TemplateEngine.fill(action.template, inputText)
-        val scheme = TemplateEngine.schemeOf(url)
-        if (TemplateEngine.isBlockedScheme(scheme)) {
-            showOpenError(url, "Skema \"$scheme\" diblokir demi keamanan.")
-            return
-        }
-        if (TemplateEngine.needsConfirmation(scheme) && !action.trustedScheme) {
-            confirmScheme(scheme) { dontAskAgain ->
-                if (dontAskAgain) store.setTrusted(action.id, true)
-                launch(url, action.fallbackUrl)
-            }
-        } else {
-            launch(url, action.fallbackUrl)
-        }
-    }
-
-    private fun confirmScheme(scheme: String?, onConfirm: (Boolean) -> Unit) {
-        val check = CheckBox(this).apply {
-            text = "Jangan tanya lagi untuk Action ini"
-            typeface = Typeface.MONOSPACE
-            setTextColor(fg)
-        }
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(8), dp(20), dp(4))
-            addView(bodyText("Action ini akan membuka $scheme:// . Lanjut?", fg, 15f))
-            addView(check, topParams(10))
-        }
-        AlertDialog.Builder(this)
-            .setTitle("Buka deep link?")
-            .setView(container)
-            .setPositiveButton("Lanjut") { _, _ -> onConfirm(check.isChecked) }
-            .setNegativeButton("Batal", null)
-            .show()
-    }
-
-    private fun launch(url: String, fallbackUrl: String?) {
-        if (opening) return
-        opening = true
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-            opening = false
-        } catch (e: Exception) {
-            // ActivityNotFound, Security, Uri rusak, dll: jangan force close.
-            opening = false
-            launchFallback(url, fallbackUrl)
-        }
-    }
-
-    private fun launchFallback(originalUrl: String, fallbackUrl: String?) {
-        if (fallbackUrl.isNullOrBlank()) {
-            showOpenError(originalUrl, "Tidak ada aplikasi yang bisa membuka tujuan ini.")
-            return
-        }
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(fallbackUrl)))
-        } catch (e: Exception) {
-            showOpenError(originalUrl, "Tujuan utama dan fallback sama-sama gagal dibuka.")
-        }
-    }
-
-    private fun showOpenError(url: String, message: String) {
-        AlertDialog.Builder(this)
-            .setTitle("Gagal membuka")
-            .setMessage("$message\n\n$url")
-            .setPositiveButton("Salin URL") { _, _ ->
-                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("Lempar Teks", url))
-                toast("URL disalin.")
-            }
-            .setNegativeButton("Tutup", null)
-            .show()
-    }
-
-    // ---------- Halaman 2: Pengaturan ----------
+    // ================= Pengaturan =================
 
     private fun showSettings() {
-        onSettingsPage = true
-        val root = verticalRoot()
+        screen = SCREEN_SETTINGS
+        val root = screenRoot()
+        val content = column()
 
-        val header = horizontalRow()
-        header.addView(squareButton("\u2190") { showDashboard() }, fixedParams(40, 40))
-        val title = titleText("Pengaturan").apply { gravity = Gravity.CENTER }
-        header.addView(title, weightParams())
-        header.addView(View(this), fixedParams(40, 40))
-        root.addView(header)
+        val header = row()
+        header.addView(iconButton("\u2190", card) {
+            screen = SCREEN_DASHBOARD; render()
+        }, fixedParams(40, 40))
+        val titles = column()
+        titles.addView(titleText("Pengaturan Lanjutan", 22f))
+        titles.addView(bodyText("Konfigurasi dan aksi share.", muted, 13f))
+        header.addView(titles, weightParams(leftMargin = 12))
+        content.addView(header)
 
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(4), 0, dp(10))
-        }
-
-        content.addView(sectionLabel("Custom Action"))
+        // --- Konfigurasi Default ---
+        content.addView(sectionLabel("\u2304  KONFIGURASI DEFAULT"), topParams(20))
         val actions = store.list()
-        if (actions.isEmpty()) {
-            content.addView(bodyText("Belum ada Action.", muted, 14f))
+        val defaultAction = actions.firstOrNull { it.isDefault }
+        val defaultCard = cardLayout()
+        val labelRow = row()
+        labelRow.addView(bodyText("Template Google", muted, 13f), weightParams())
+        labelRow.addView(bodyText("Default", muted, 12f))
+        defaultCard.addView(labelRow)
+        val templateField = plainField("https://www.google.com/search?q={encoded}").apply {
+            setText(defaultAction?.template ?: DEFAULT_TEMPLATE)
+            textSize = 15f
         }
-        actions.forEachIndexed { index, action ->
-            val row = horizontalRow()
-            row.setPadding(0, dp(6), 0, dp(6))
-            row.addView(bodyText(action.icon, fg, 18f), fixedParams(36, 36))
-            val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            texts.addView(bodyText(action.name, fg, 15f))
-            texts.addView(bodyText(action.template, muted, 11f).apply {
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-            })
-            row.addView(texts, weightParams(rightMargin = 6))
-            row.addView(smallButton("\u2191") {
-                store.move(action.id, -1); showSettings()
-            }.apply { isEnabled = index > 0; alpha = if (index > 0) 1f else 0.3f })
-            row.addView(smallButton("\u2193") {
-                store.move(action.id, 1); showSettings()
-            }.apply {
-                isEnabled = index < actions.lastIndex
-                alpha = if (index < actions.lastIndex) 1f else 0.3f
-            }, leftParams(6))
-            row.addView(smallButton("Edit") { showEditDialog(action) }, leftParams(6))
-            content.addView(row)
-            content.addView(divider())
-        }
-
-        content.addView(plainButton("+ Tambah Action") { showEditDialog(null) }, topParams(10))
-
-        content.addView(sectionLabel("Umum"))
-        val restoreRow = horizontalRow()
-        val restoreTexts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        restoreTexts.addView(bodyText("Pulihkan Action bawaan", fg, 14f))
-        restoreTexts.addView(bodyText("Menambah kembali Google jika terhapus", muted, 11f))
-        restoreRow.addView(restoreTexts, weightParams(rightMargin = 6))
-        restoreRow.addView(smallButton("Pulihkan") {
-            toast(
-                if (store.restoreDefault()) "Action Google dipulihkan."
-                else "Action Google sudah ada."
-            )
-            showSettings()
-        })
-        content.addView(restoreRow)
-        content.addView(divider())
-        content.addView(bodyText("Tema: mengikuti tema sistem", fg, 14f), topParams(10))
-        content.addView(
-            bodyText("Tentang: Lempar Teks 1.1, lokal, tanpa akun.", muted, 12f),
+        defaultCard.addView(templateField, topParams(6))
+        defaultCard.addView(divider())
+        defaultCard.addView(
+            bodyText(
+                "Placeholder: " + TemplateEngine.PLACEHOLDERS.joinToString(" ") { "{$it}" },
+                muted, 12f
+            ),
             topParams(8)
         )
+        val defaultButtons = row()
+        defaultButtons.addView(secondaryButton("Pakai Default") {
+            templateField.setText(DEFAULT_TEMPLATE)
+            templateField.setSelection(templateField.text.length)
+        }, weightParams(rightMargin = 10))
+        defaultButtons.addView(primaryButton("Simpan") {
+            val template = templateField.text.toString().trim()
+            val error = TemplateEngine.validateTemplate(template)
+            if (error != null) {
+                toast(error)
+            } else if (defaultAction == null) {
+                store.insert("Google", "\uD83C\uDF10", template, null, isDefault = true)
+                toast("Aksi Google dibuat.")
+                render()
+            } else {
+                store.update(
+                    defaultAction.id, defaultAction.name, defaultAction.icon,
+                    template, defaultAction.fallbackUrl,
+                    trustedScheme = defaultAction.trustedScheme &&
+                        TemplateEngine.schemeOf(defaultAction.template) ==
+                        TemplateEngine.schemeOf(template)
+                )
+                toast("Template Google disimpan.")
+                render()
+            }
+        }, weightParams())
+        defaultCard.addView(defaultButtons, topParams(12))
+        content.addView(defaultCard, topParams(8))
 
-        root.addView(ScrollView(this).apply { addView(content) },
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
-            ))
+        // --- Open in Actions ---
+        content.addView(sectionLabel("\u2304  OPEN IN ACTIONS"), topParams(20))
+        val listCard = cardLayout()
+        listCard.addView(bodyText("Aksi aktif muncul saat menekan GO.", muted, 13f))
+        if (actions.isEmpty()) {
+            listCard.addView(bodyText("Belum ada aksi.", muted, 14f), topParams(12))
+        }
+        actions.forEachIndexed { index, action ->
+            if (index > 0) listCard.addView(divider())
+            listCard.addView(actionRow(action, showControls = true))
+        }
+        listCard.addView(primaryButton("Buat Aksi Baru") {
+            editingId = -1L
+            clearDraft()
+            screen = SCREEN_EDIT
+            render()
+        }, topParams(14))
+        content.addView(listCard, topParams(8))
+
+        content.addView(
+            bodyText("Tema mengikuti sistem. Lempar Teks 1.2, lokal, tanpa akun.", muted, 12f)
+                .apply { gravity = Gravity.CENTER },
+            topParams(16)
+        )
+
+        root.addView(scrollOf(content), fillParams())
         setContentView(root)
     }
 
-    // ---------- Dialog Tambah/Edit Action ----------
+    // ================= Aksi Baru / Edit =================
 
-    private fun showEditDialog(existing: CustomAction?) {
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(6), dp(16), dp(4))
+    private fun showEdit() {
+        screen = SCREEN_EDIT
+        val existing = if (editingId >= 0) {
+            store.list().firstOrNull { it.id == editingId }
+        } else {
+            null
+        }
+        if (editingId >= 0 && existing == null) {
+            screen = SCREEN_SETTINGS
+            showSettings()
+            return
         }
 
-        container.addView(sectionLabel("Nama Action"))
-        val nameField = field("Mis. Shopee").apply { setText(existing?.name ?: "") }
-        container.addView(nameField)
+        val root = screenRoot()
+        val content = column()
 
-        container.addView(sectionLabel("Ikon (emoji)"))
-        val iconField = field("Satu emoji").apply {
-            setText(existing?.icon ?: "\uD83D\uDD0E")
-        }
-        container.addView(iconField)
-        val iconGrid = GridLayout(this).apply { columnCount = 5 }
-        for (emoji in listOf(
-            "\uD83D\uDD0E", "\uD83D\uDED2", "\u25B6\uFE0F", "\uD83C\uDF10", "\uD83D\uDCAC",
-            "\uD83D\uDDFA\uFE0F", "\uD83C\uDFAC", "\uD83C\uDFB5", "\uD83D\uDCDA", "\u2B50"
-        )) {
-            iconGrid.addView(smallButton(emoji) { iconField.setText(emoji) })
-        }
-        container.addView(iconGrid, topParams(6))
+        val header = row()
+        header.addView(iconButton("\u2190", card) {
+            clearDraft(); screen = SCREEN_SETTINGS; render()
+        }, fixedParams(40, 40))
+        header.addView(
+            titleText(if (existing == null) "Aksi Baru" else "Edit Aksi", 22f),
+            weightParams(leftMargin = 12)
+        )
+        content.addView(header)
 
-        container.addView(sectionLabel("Template URL / deep link"))
-        val templateField = field("https://contoh.com/search?q={encoded}").apply {
-            setText(existing?.template ?: "https://contoh.com/search?q={encoded}")
+        // --- Nama ---
+        content.addView(sectionLabel("NAMA"), topParams(18))
+        val nameCard = cardLayout()
+        val nameRow = row()
+        var selectedIcon = draftIcon ?: existing?.icon ?: "\uD83D\uDD17"
+        val iconButtonView = iconTileButton(selectedIcon, 56)
+        val emojiGrid = GridLayout(this).apply {
+            columnCount = 5
+            visibility = View.GONE
         }
-        container.addView(templateField)
-
-        val chipGrid = GridLayout(this).apply { columnCount = 3 }
-        for (placeholder in TemplateEngine.PLACEHOLDERS) {
-            val token = "{$placeholder}"
-            chipGrid.addView(smallButton(token) {
-                val start = templateField.selectionStart.coerceAtLeast(0)
-                templateField.text.insert(start, token)
+        for (emoji in EMOJI_CHOICES) {
+            val btn = iconTileButton(emoji, 48)
+            btn.setOnClickListener {
+                try {
+                    selectedIcon = emoji
+                    iconButtonView.text = emoji
+                    emojiGrid.visibility = View.GONE
+                } catch (t: Throwable) {
+                    toast("Terjadi kesalahan: ${t.message}")
+                }
+            }
+            emojiGrid.addView(btn, GridLayout.LayoutParams().apply {
+                width = dp(52); height = dp(52)
+                setMargins(dp(2), dp(2), dp(2), dp(2))
             })
         }
-        container.addView(chipGrid, topParams(6))
-        container.addView(
-            bodyText(
-                "{encoded} direkomendasikan untuk kata pencarian. " +
-                    "{query} mentah bisa merusak URL jika teks mengandung &, ?, #, atau spasi.",
-                muted, 12f
-            ), topParams(6)
+        iconButtonView.setOnClickListener {
+            emojiGrid.visibility =
+                if (emojiGrid.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
+        nameRow.addView(iconButtonView, fixedParams(56, 56))
+        val nameField = plainField("Nama aksi, mis. Shopee").apply {
+            setText(draftName ?: existing?.name ?: "")
+            textSize = 16f
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+        }
+        val nameColumn = column()
+        nameColumn.addView(nameField)
+        nameColumn.addView(divider())
+        nameRow.addView(nameColumn, weightParams(leftMargin = 14))
+        nameCard.addView(nameRow)
+        nameCard.addView(
+            bodyText("Ketuk ikon untuk memilih dari grid.", muted, 12f), topParams(10)
         )
+        nameCard.addView(emojiGrid, topParams(8))
+        content.addView(nameCard, topParams(8))
 
-        container.addView(sectionLabel("Fallback URL (opsional)"))
-        val fallbackField = field("https://...").apply {
-            setText(existing?.fallbackUrl ?: "")
+        // --- Template URL ---
+        content.addView(sectionLabel("TEMPLATE URL"), topParams(18))
+        val templateCard = cardLayout()
+        val templateField = EditText(this).apply {
+            hint = "mis. https://www.youtube.com/results?search_query={encoded}"
+            setHintTextColor(muted)
+            setTextColor(fg)
+            textSize = 15f
+            setBackgroundColor(Color.TRANSPARENT)
+            setPadding(0, 0, 0, 0)
+            minLines = 2
+            maxLines = 4
+            inputType = InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
+                InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            setText(draftTemplate ?: existing?.template ?: "")
         }
-        container.addView(fallbackField)
-
-        container.addView(sectionLabel("Preview"))
-        val preview = bodyText("", fg, 13f).apply {
-            background = border(surface)
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-        }
+        templateCard.addView(templateField)
+        templateCard.addView(divider())
+        templateCard.addView(
+            bodyText(
+                "Skema bebas (https://, appname://). Placeholder diganti otomatis saat dibuka.",
+                muted, 12f
+            ),
+            topParams(8)
+        )
+        val preview = bodyText("", muted, 12f)
         fun refreshPreview() {
             val sample = inputText.ifBlank { "contoh teks" }
-            preview.text = TemplateEngine.fill(templateField.text.toString(), sample)
+            preview.text = "Preview: " +
+                TemplateEngine.fill(templateField.text.toString(), sample)
         }
         templateField.addTextChangedListener(simpleWatcher { refreshPreview() })
         refreshPreview()
-        container.addView(preview)
+        templateCard.addView(preview, topParams(6))
+        content.addView(templateCard, topParams(8))
 
-        container.addView(plainButton("Uji Buka") {
+        // --- Placeholder chips ---
+        content.addView(sectionLabel("PLACEHOLDER (KETUK UNTUK MENYISIPKAN)"), topParams(18))
+        val chipCard = cardLayout()
+        val chipGrid = GridLayout(this).apply { columnCount = 2 }
+        for ((token, label) in PLACEHOLDER_LABELS) {
+            val chip = secondaryButton("$token  $label") {
+                val start = templateField.selectionStart.coerceAtLeast(0)
+                templateField.text.insert(start, token)
+                templateField.requestFocus()
+            }.apply {
+                textSize = 12f
+                minimumHeight = dp(40)
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                setPadding(dp(10), dp(6), dp(10), dp(6))
+            }
+            chipGrid.addView(chip, GridLayout.LayoutParams().apply {
+                width = 0
+                height = GridLayout.LayoutParams.WRAP_CONTENT
+                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                setMargins(dp(3), dp(3), dp(3), dp(3))
+            })
+        }
+        chipCard.addView(chipGrid)
+        chipCard.addView(
+            bodyText(
+                "{encoded} paling aman untuk kata pencarian. {query} mentah bisa " +
+                    "merusak URL jika teks mengandung &, ?, #, atau spasi.",
+                muted, 12f
+            ),
+            topParams(8)
+        )
+        content.addView(chipCard, topParams(8))
+
+        // --- Fallback ---
+        content.addView(sectionLabel("FALLBACK URL (OPSIONAL)"), topParams(18))
+        val fallbackCard = cardLayout()
+        val fallbackField = plainField("https://... jika aplikasi tujuan tidak ada").apply {
+            setText(draftFallback ?: existing?.fallbackUrl ?: "")
+        }
+        fallbackCard.addView(fallbackField)
+        fallbackCard.addView(divider())
+        content.addView(fallbackCard, topParams(8))
+
+        val errorLabel = bodyText("", danger, 13f)
+        content.addView(errorLabel, topParams(12))
+
+        fun captureDraft() {
+            draftName = nameField.text.toString()
+            draftIcon = selectedIcon
+            draftTemplate = templateField.text.toString()
+            draftFallback = fallbackField.text.toString()
+        }
+
+        content.addView(secondaryButton("Uji Buka") {
             val template = templateField.text.toString().trim()
             val fallback = fallbackField.text.toString().trim()
             val error = TemplateEngine.validateTemplate(template)
                 ?: TemplateEngine.validateFallback(fallback)
             if (error != null) {
-                toast(error)
+                errorLabel.text = error
             } else {
+                errorLabel.text = ""
+                captureDraft()
                 val sample = inputText.ifBlank { "contoh teks" }
                 val url = TemplateEngine.fill(template, sample)
-                val scheme = TemplateEngine.schemeOf(url)
-                if (TemplateEngine.needsConfirmation(scheme)) {
-                    confirmScheme(scheme) { launch(url, fallback.ifBlank { null }) }
-                } else {
-                    launch(url, fallback.ifBlank { null })
-                }
+                openUrl(url, fallback.ifBlank { null }, actionId = -1L, returnTo = SCREEN_EDIT)
             }
+        }, topParams(4))
+
+        content.addView(primaryButton("Simpan") {
+            val name = nameField.text.toString().trim()
+            val template = templateField.text.toString().trim()
+            val fallback = fallbackField.text.toString().trim()
+            val error = when {
+                name.isEmpty() -> "Nama aksi tidak boleh kosong."
+                else -> TemplateEngine.validateTemplate(template)
+                    ?: TemplateEngine.validateFallback(fallback)
+            }
+            if (error != null) {
+                errorLabel.text = error
+                return@primaryButton
+            }
+            if (existing == null) {
+                store.insert(name, selectedIcon, template, fallback.ifBlank { null })
+            } else {
+                store.update(
+                    existing.id, name, selectedIcon, template,
+                    fallback.ifBlank { null },
+                    trustedScheme = existing.trustedScheme &&
+                        TemplateEngine.schemeOf(existing.template) ==
+                        TemplateEngine.schemeOf(template)
+                )
+            }
+            clearDraft()
+            toast("Aksi \"$name\" disimpan.")
+            screen = SCREEN_SETTINGS
+            render()
         }, topParams(10))
 
-        val builder = AlertDialog.Builder(this)
-            .setTitle(if (existing == null) "Tambah Action" else "Edit Action")
-            .setView(ScrollView(this).apply { addView(container) })
-            .setPositiveButton("Simpan", null)
-            .setNegativeButton("Batal", null)
-        if (existing != null) builder.setNeutralButton("Hapus", null)
-        val dialog = builder.create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-              try {
-                val name = nameField.text.toString().trim()
-                val icon = iconField.text.toString().trim().ifBlank { "\uD83D\uDD0E" }
-                val template = templateField.text.toString().trim()
-                val fallback = fallbackField.text.toString().trim()
-                val error = when {
-                    name.isEmpty() -> "Nama Action tidak boleh kosong."
-                    else -> TemplateEngine.validateTemplate(template)
-                        ?: TemplateEngine.validateFallback(fallback)
-                }
-                if (error != null) {
-                    toast(error)
-                    return@setOnClickListener
-                }
-                if (existing == null) {
-                    store.insert(name, icon, template, fallback.ifBlank { null })
-                } else {
-                    val schemeChanged =
-                        TemplateEngine.schemeOf(existing.template) !=
-                            TemplateEngine.schemeOf(template)
-                    store.update(
-                        existing.id, name, icon, template,
-                        fallback.ifBlank { null },
-                        trustedScheme = existing.trustedScheme && !schemeChanged
-                    )
-                }
-                dialog.dismiss()
-                showSettings()
-              } catch (e: Exception) {
-                toast("Gagal menyimpan: ${e.message}")
-              }
-            }
-            if (existing != null) {
-                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                    AlertDialog.Builder(this)
-                        .setTitle("Hapus Action?")
-                        .setMessage("\"${existing.name}\" akan dihapus.")
-                        .setPositiveButton("Hapus") { _, _ ->
-                            store.delete(existing.id)
-                            dialog.dismiss()
-                            showSettings()
-                        }
-                        .setNegativeButton("Batal", null)
-                        .show()
-                }
-            }
+        content.addView(secondaryButton("Batal") {
+            clearDraft()
+            screen = SCREEN_SETTINGS
+            render()
+        }, topParams(10))
+
+        if (existing != null && !existing.isDefault) {
+            content.addView(secondaryButton("Hapus Aksi") {
+                store.delete(existing.id)
+                clearDraft()
+                toast("Aksi \"${existing.name}\" dihapus.")
+                screen = SCREEN_SETTINGS
+                render()
+            }.apply { setTextColor(danger) }, topParams(10))
         }
-        dialog.show()
+
+        root.addView(scrollOf(content), fillParams())
+        setContentView(root)
     }
 
-    // ---------- Helper UI Mono Kotak ----------
+    private fun clearDraft() {
+        draftName = null
+        draftIcon = null
+        draftTemplate = null
+        draftFallback = null
+    }
+
+    // ================= Membuka tujuan =================
+
+    private fun openAction(action: CustomAction) {
+        val url = TemplateEngine.fill(action.template, inputText)
+        openUrl(url, action.fallbackUrl, actionId = action.id, returnTo = SCREEN_PICKER)
+    }
+
+    private fun openUrl(url: String, fallback: String?, actionId: Long, returnTo: Int) {
+        val scheme = TemplateEngine.schemeOf(url)
+        if (TemplateEngine.isBlockedScheme(scheme)) {
+            showErrorScreen(
+                "Skema \"$scheme\" diblokir demi keamanan.", url, returnTo
+            )
+            return
+        }
+        val action = if (actionId >= 0) {
+            store.list().firstOrNull { it.id == actionId }
+        } else {
+            null
+        }
+        if (TemplateEngine.needsConfirmation(scheme) && action?.trustedScheme != true) {
+            pendingUrl = url
+            pendingFallback = fallback
+            pendingActionId = actionId
+            pendingReturn = returnTo
+            screen = SCREEN_CONFIRM
+            render()
+        } else {
+            launch(url, fallback, returnTo)
+        }
+    }
+
+    private fun showConfirm() {
+        screen = SCREEN_CONFIRM
+        val root = screenRoot()
+        val content = column()
+        val scheme = TemplateEngine.schemeOf(pendingUrl)
+        val cardView = cardLayout(padding = 20)
+        cardView.addView(titleText("Buka deep link?", 19f))
+        cardView.addView(
+            bodyText("Aksi ini akan membuka $scheme:// . Lanjut?", fg, 14f),
+            topParams(8)
+        )
+        cardView.addView(bodyText(pendingUrl, muted, 12f), topParams(6))
+        val check = CheckBox(this).apply {
+            text = "Jangan tanya lagi untuk aksi ini"
+            setTextColor(fg)
+            textSize = 14f
+            visibility = if (pendingActionId >= 0) View.VISIBLE else View.GONE
+        }
+        cardView.addView(check, topParams(12))
+        cardView.addView(primaryButton("Lanjut") {
+            if (check.isChecked && pendingActionId >= 0) {
+                try {
+                    store.setTrusted(pendingActionId, true)
+                } catch (t: Throwable) {
+                    // Tetap lanjut membuka.
+                }
+            }
+            launch(pendingUrl, pendingFallback, pendingReturn)
+        }, topParams(14))
+        cardView.addView(secondaryButton("Batal") {
+            screen = pendingReturn; render()
+        }, topParams(10))
+        content.addView(cardView, topParams(12))
+        root.addView(scrollOf(content), fillParams())
+        setContentView(root)
+    }
+
+    private fun launch(url: String, fallback: String?, returnTo: Int) {
+        if (opening) return
+        opening = true
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            opening = false
+            // Berhasil: kembali ke Dashboard (atau tetap di form edit untuk Uji Buka).
+            screen = if (returnTo == SCREEN_EDIT) SCREEN_EDIT else SCREEN_DASHBOARD
+            render()
+        } catch (t: Throwable) {
+            opening = false
+            launchFallback(url, fallback, returnTo)
+        }
+    }
+
+    private fun launchFallback(originalUrl: String, fallback: String?, returnTo: Int) {
+        if (fallback.isNullOrBlank()) {
+            showErrorScreen(
+                "Tidak ada aplikasi yang bisa membuka tujuan ini.",
+                originalUrl, returnTo
+            )
+            return
+        }
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(fallback)))
+            screen = if (returnTo == SCREEN_EDIT) SCREEN_EDIT else SCREEN_DASHBOARD
+            render()
+        } catch (t: Throwable) {
+            showErrorScreen(
+                "Tujuan utama dan fallback sama-sama gagal dibuka.",
+                originalUrl, returnTo
+            )
+        }
+    }
+
+    private fun showErrorScreen(message: String, url: String, returnTo: Int) {
+        errorMessage = message
+        errorUrl = url
+        errorReturn = returnTo
+        screen = SCREEN_ERROR
+        render()
+    }
+
+    private fun showError() {
+        screen = SCREEN_ERROR
+        val root = screenRoot()
+        val content = column()
+        val cardView = cardLayout(padding = 20)
+        cardView.addView(titleText("Gagal membuka", 19f))
+        cardView.addView(bodyText(errorMessage, fg, 14f), topParams(8))
+        cardView.addView(bodyText(errorUrl, muted, 12f), topParams(6))
+        cardView.addView(primaryButton("Salin URL") {
+            copyToClipboard(errorUrl)
+            toast("URL disalin.")
+        }, topParams(14))
+        cardView.addView(secondaryButton("Kembali") {
+            screen = errorReturn; render()
+        }, topParams(10))
+        content.addView(cardView, topParams(12))
+        root.addView(scrollOf(content), fillParams())
+        setContentView(root)
+    }
+
+    private fun copyToClipboard(text: String) {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("Lempar Teks", text))
+    }
+
+    // ================= Helper UI =================
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-    private fun border(fill: Int): GradientDrawable = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        cornerRadius = 0f
-        setColor(fill)
-        setStroke(dp(2), fg)
-    }
+    private fun rounded(fill: Int, radiusDp: Int): GradientDrawable =
+        GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(radiusDp).toFloat()
+            setColor(fill)
+        }
 
-    private fun verticalRoot(): LinearLayout = LinearLayout(this).apply {
+    /** Root dengan padding aman dari status bar / navigation bar / keyboard. */
+    private fun screenRoot(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setBackgroundColor(bg)
-        setPadding(dp(14), dp(10), dp(14), dp(10))
-        // targetSdk 35 memaksa edge-to-edge: tanpa insets, header tertutup
-        // status bar dan tombol GO tertutup navigation bar (screenshot user).
+        setPadding(dp(16), dp(12), dp(16), dp(12))
         setOnApplyWindowInsetsListener { view, insets ->
             val left: Int
             val top: Int
@@ -577,30 +938,40 @@ class MainActivity : Activity() {
                 left = bars.left; top = bars.top; right = bars.right
                 bottom = maxOf(bars.bottom, ime.bottom)
             } else {
-                @Suppress("DEPRECATION")
-                left = insets.systemWindowInsetLeft
-                @Suppress("DEPRECATION")
-                top = insets.systemWindowInsetTop
-                @Suppress("DEPRECATION")
-                right = insets.systemWindowInsetRight
-                @Suppress("DEPRECATION")
-                bottom = insets.systemWindowInsetBottom
+                @Suppress("DEPRECATION") left = insets.systemWindowInsetLeft
+                @Suppress("DEPRECATION") top = insets.systemWindowInsetTop
+                @Suppress("DEPRECATION") right = insets.systemWindowInsetRight
+                @Suppress("DEPRECATION") bottom = insets.systemWindowInsetBottom
             }
-            view.setPadding(dp(14) + left, dp(10) + top, dp(14) + right, dp(10) + bottom)
+            view.setPadding(dp(16) + left, dp(12) + top, dp(16) + right, dp(12) + bottom)
             insets
         }
     }
 
-    private fun horizontalRow(): LinearLayout = LinearLayout(this).apply {
+    private fun column(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+    }
+
+    private fun row(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
     }
 
-    private fun titleText(text: String): TextView = TextView(this).apply {
+    private fun scrollOf(content: View): ScrollView = ScrollView(this).apply {
+        isFillViewport = false
+        addView(content)
+    }
+
+    private fun cardLayout(padding: Int = 16): LinearLayout = column().apply {
+        background = rounded(card, 16)
+        setPadding(dp(padding), dp(padding), dp(padding), dp(padding))
+    }
+
+    private fun titleText(text: String, size: Float): TextView = TextView(this).apply {
         this.text = text
-        textSize = 18f
+        textSize = size
         setTextColor(fg)
-        setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
+        setTypeface(Typeface.DEFAULT, Typeface.BOLD)
     }
 
     private fun bodyText(text: String, color: Int, size: Float): TextView =
@@ -608,17 +979,16 @@ class MainActivity : Activity() {
             this.text = text
             textSize = size
             setTextColor(color)
-            typeface = Typeface.MONOSPACE
         }
 
     private fun sectionLabel(text: String): TextView =
-        bodyText(text.uppercase(), muted, 12f).apply {
-            setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
-            setPadding(0, dp(12), 0, dp(4))
+        bodyText(text, muted, 12f).apply {
+            setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+            letterSpacing = 0.08f
         }
 
     private fun divider(): View = View(this).apply {
-        setBackgroundColor(if (isNight) Color.rgb(60, 60, 60) else Color.rgb(210, 210, 210))
+        setBackgroundColor(dividerColor)
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(1)
         )
@@ -628,74 +998,97 @@ class MainActivity : Activity() {
         Button(this).apply {
             text = label
             isAllCaps = false
-            typeface = Typeface.MONOSPACE
-            textSize = 14f
+            textSize = 15f
             minWidth = 0
             minimumWidth = 0
             minHeight = 0
-            minimumHeight = dp(40)
+            minimumHeight = dp(48)
             setOnClickListener {
                 try {
                     onClick()
-                } catch (e: Exception) {
-                    // Error apa pun jadi pesan, bukan force close.
-                    toast("Terjadi kesalahan: ${e.message}")
+                } catch (t: Throwable) {
+                    toast("Terjadi kesalahan: ${t.message}")
                 }
             }
         }
 
-    private fun plainButton(label: String, onClick: () -> Unit): Button =
-        baseButton(label, onClick).apply {
-            setTextColor(fg)
-            background = border(surface)
-            setPadding(dp(10), dp(6), dp(10), dp(6))
-        }
-
     private fun primaryButton(label: String, onClick: () -> Unit): Button =
         baseButton(label, onClick).apply {
-            textSize = 17f
-            minimumHeight = dp(52)
-            setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
-            setTextColor(bg)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 0f
-                setColor(fg)
-            }
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setTextColor(Color.WHITE)
+            setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+            background = rounded(primary, 12)
+            setPadding(dp(16), dp(10), dp(16), dp(10))
         }
 
-    private fun squareButton(label: String, onClick: () -> Unit): Button =
+    private fun secondaryButton(label: String, onClick: () -> Unit): Button =
+        baseButton(label, onClick).apply {
+            setTextColor(fg)
+            setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+            background = rounded(secondary, 12)
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+        }
+
+    private fun textButton(label: String, onClick: () -> Unit): Button =
+        baseButton(label, onClick).apply {
+            setTextColor(primary)
+            setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+            background = rounded(Color.TRANSPARENT, 12)
+            minimumHeight = dp(44)
+            setPadding(dp(14), dp(8), dp(6), dp(8))
+        }
+
+    private fun iconButton(label: String, fill: Int, onClick: () -> Unit): Button =
         baseButton(label, onClick).apply {
             textSize = 18f
             setTextColor(fg)
-            background = border(surface)
+            background = rounded(fill, 12)
+            minimumHeight = 0
             setPadding(0, 0, 0, 0)
         }
 
-    private fun smallButton(label: String, onClick: () -> Unit): Button =
-        baseButton(label, onClick).apply {
-            textSize = 13f
+    /** Tile ikon membulat berisi emoji / inisial aksi. */
+    private fun iconTile(icon: String, sizeDp: Int): TextView = TextView(this).apply {
+        text = icon
+        gravity = Gravity.CENTER
+        setTextColor(fg)
+        background = rounded(tile, 12)
+        textSize = if (icon.length <= 2 && icon.all { it.isLetterOrDigit() }) 15f else 20f
+        if (icon.length <= 2 && icon.all { it.isLetterOrDigit() }) {
+            setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        minimumWidth = dp(sizeDp)
+        minimumHeight = dp(sizeDp)
+    }
+
+    private fun iconTileButton(icon: String, sizeDp: Int): Button =
+        Button(this).apply {
+            text = icon
+            isAllCaps = false
+            textSize = 22f
             setTextColor(fg)
-            background = border(surface)
-            minimumHeight = dp(36)
-            setPadding(dp(8), dp(4), dp(8), dp(4))
+            background = rounded(tile, 14)
+            minWidth = 0
+            minimumWidth = dp(sizeDp)
+            minHeight = 0
+            minimumHeight = dp(sizeDp)
+            setPadding(0, 0, 0, 0)
         }
 
-    private fun field(hintText: String): EditText = EditText(this).apply {
+    private fun plainField(hintText: String): EditText = EditText(this).apply {
         hint = hintText
         setHintTextColor(muted)
         setTextColor(fg)
-        typeface = Typeface.MONOSPACE
         textSize = 14f
         isSingleLine = true
-        minimumHeight = dp(44)
-        background = border(surface)
-        setPadding(dp(10), dp(8), dp(10), dp(8))
+        setBackgroundColor(Color.TRANSPARENT)
+        setPadding(0, dp(6), 0, dp(6))
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
     }
 
-    private fun weightParams(rightMargin: Int = 0): LinearLayout.LayoutParams =
+    private fun weightParams(leftMargin: Int = 0, rightMargin: Int = 0):
+        LinearLayout.LayoutParams =
         LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+            this.leftMargin = dp(leftMargin)
             this.rightMargin = dp(rightMargin)
         }
 
@@ -708,11 +1101,11 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { topMargin = dp(topDp) }
 
-    private fun leftParams(leftDp: Int): LinearLayout.LayoutParams =
+    private fun fillParams(): LinearLayout.LayoutParams =
         LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { leftMargin = dp(leftDp) }
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.MATCH_PARENT
+        )
 
     private fun simpleWatcher(onChange: (String) -> Unit): TextWatcher =
         object : TextWatcher {
@@ -728,7 +1121,34 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        private const val SCREEN_DASHBOARD = 0
+        private const val SCREEN_SETTINGS = 1
+        private const val SCREEN_EDIT = 2
+        private const val SCREEN_PICKER = 3
+        private const val SCREEN_CONFIRM = 4
+        private const val SCREEN_ERROR = 5
+
         private const val KEY_TEXT = "input_text"
-        private const val KEY_SETTINGS = "on_settings"
+        private const val KEY_SCREEN = "screen"
+        private const val KEY_EDITING = "editing_id"
+        private const val PREFS = "lemparteks_prefs"
+        private const val KEY_CRASH = "crash_log"
+
+        private const val DEFAULT_TEMPLATE = "https://www.google.com/search?q={encoded}"
+
+        private val EMOJI_CHOICES = listOf(
+            "\uD83D\uDD17", "\uD83C\uDF10", "\uD83D\uDD0E", "\uD83D\uDED2", "\u25B6\uFE0F",
+            "\uD83C\uDFAC", "\uD83C\uDFB5", "\uD83D\uDCAC", "\uD83D\uDDFA\uFE0F", "\uD83D\uDCDA",
+            "\u2B50", "\uD83E\uDD16", "\uD83D\uDCF1", "\uD83C\uDFAE", "\u2764\uFE0F"
+        )
+
+        private val PLACEHOLDER_LABELS = listOf(
+            "{encoded}" to "teks ter-encode",
+            "{query}" to "kueri lengkap",
+            "{slug}" to "slug-url",
+            "{lowercase}" to "huruf kecil",
+            "{uppercase}" to "huruf besar",
+            "{firstword}" to "kata pertama"
+        )
     }
 }
