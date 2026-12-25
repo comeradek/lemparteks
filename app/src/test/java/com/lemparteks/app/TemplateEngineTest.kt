@@ -11,7 +11,7 @@ class TemplateEngineTest {
     @Test
     fun encodedEscapesSpecialChars() {
         assertEquals(
-            "sepatu%20lari%20%26%20wanita%3F",
+            "x?q=sepatu%20lari%20%26%20wanita%3F",
             TemplateEngine.fill("x?q={encoded}", "sepatu lari & wanita?")
         )
         assertEquals("a%2Bb%25c%23d", TemplateEngine.percentEncode("a+b%c#d"))
