@@ -14,7 +14,9 @@ data class CustomAction(
     val sortOrder: Int,
     val trustedScheme: Boolean,
     val isDefault: Boolean,
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    /** "google" / "youtube" untuk aksi bawaan, null untuk Custom Action. */
+    val defaultKey: String? = null
 )
 
 /**
@@ -39,6 +41,7 @@ class ActionStore(context: Context) :
                 trusted_scheme INTEGER NOT NULL DEFAULT 0,
                 is_default INTEGER NOT NULL DEFAULT 0,
                 enabled INTEGER NOT NULL DEFAULT 1,
+                default_key TEXT,
                 created_at INTEGER NOT NULL,
                 updated_at INTEGER NOT NULL
             )
@@ -57,14 +60,37 @@ class ActionStore(context: Context) :
                 // Kolom mungkin sudah ada; abaikan.
             }
         }
+        if (oldVersion < 3) {
+            try {
+                db.execSQL("ALTER TABLE actions ADD COLUMN default_key TEXT")
+            } catch (e: Exception) {
+                // Kolom mungkin sudah ada; abaikan.
+            }
+            try {
+                db.execSQL(
+                    "UPDATE actions SET default_key = 'google' WHERE is_default = 1"
+                )
+            } catch (e: Exception) {
+                // Abaikan, seed akan memastikan aksi bawaan ada.
+            }
+        }
     }
 
-    /** Seed Action bawaan Google hanya sekali, pada instalasi pertama. */
+    /**
+     * Seed aksi bawaan Google + YouTube, masing-masing hanya sekali.
+     * Instalasi lama yang sudah punya Google akan ditambahi YouTube sekali;
+     * jika user menghapus/menonaktifkannya, tidak dibuat ulang.
+     */
     fun seedIfNeeded() {
         val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (prefs.getBoolean(KEY_SEEDED, false)) return
-        if (list().isEmpty()) insertDefaultGoogle()
-        prefs.edit().putBoolean(KEY_SEEDED, true).apply()
+        if (!prefs.getBoolean(KEY_SEEDED, false)) {
+            if (list().isEmpty()) insertDefaultGoogle()
+            prefs.edit().putBoolean(KEY_SEEDED, true).apply()
+        }
+        if (!prefs.getBoolean(KEY_SEEDED_YOUTUBE, false)) {
+            if (list().none { it.defaultKey == "youtube" }) insertDefaultYouTube()
+            prefs.edit().putBoolean(KEY_SEEDED_YOUTUBE, true).apply()
+        }
     }
 
     /** Pulihkan Google jika pernah dihapus. Mengembalikan true jika ditambahkan. */
@@ -80,7 +106,17 @@ class ActionStore(context: Context) :
             icon = "\uD83C\uDF10",
             template = "https://www.google.com/search?q={encoded}",
             fallbackUrl = null,
-            isDefault = true
+            defaultKey = "google"
+        )
+    }
+
+    private fun insertDefaultYouTube() {
+        insert(
+            name = "YouTube",
+            icon = "\u25B6\uFE0F",
+            template = "https://www.youtube.com/results?search_query={encoded}",
+            fallbackUrl = null,
+            defaultKey = "youtube"
         )
     }
 
@@ -108,6 +144,9 @@ class ActionStore(context: Context) :
                         ) == 1,
                         enabled = cursor.getColumnIndex("enabled").let { idx ->
                             idx < 0 || cursor.getInt(idx) == 1
+                        },
+                        defaultKey = cursor.getColumnIndex("default_key").let { idx ->
+                            if (idx < 0) null else cursor.getString(idx)
                         }
                     )
                 )
@@ -121,7 +160,8 @@ class ActionStore(context: Context) :
         icon: String,
         template: String,
         fallbackUrl: String?,
-        isDefault: Boolean = false
+        isDefault: Boolean = false,
+        defaultKey: String? = null
     ): Long {
         val now = System.currentTimeMillis()
         val nextOrder = (list().maxOfOrNull { it.sortOrder } ?: -1) + 1
@@ -132,8 +172,9 @@ class ActionStore(context: Context) :
             put("fallback_url", fallbackUrl)
             put("sort_order", nextOrder)
             put("trusted_scheme", 0)
-            put("is_default", if (isDefault) 1 else 0)
+            put("is_default", if (isDefault || defaultKey != null) 1 else 0)
             put("enabled", 1)
+            put("default_key", defaultKey)
             put("created_at", now)
             put("updated_at", now)
         }
@@ -207,8 +248,9 @@ class ActionStore(context: Context) :
 
     companion object {
         private const val DB_NAME = "lemparteks.db"
-        private const val DB_VERSION = 2
+        private const val DB_VERSION = 3
         private const val PREFS = "lemparteks_prefs"
         private const val KEY_SEEDED = "seeded_v1"
+        private const val KEY_SEEDED_YOUTUBE = "seeded_youtube_v1"
     }
 }

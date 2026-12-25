@@ -55,11 +55,10 @@ class MainActivity : Activity() {
 
     /**
      * True jika dibuka lewat share / seleksi teks dari aplikasi lain.
-     * Alurnya: kartu input teks dulu (teks share terisi, bisa diedit /
-     * dibersihkan), tekan GO, baru daftar aksi "Buka Dengan".
-     * Tidak masuk Dashboard, dan tidak langsung ke daftar.
-     * Batal di kartu input / selesai membuka tujuan menutup aplikasi
-     * kembali ke aplikasi asal; Back dari daftar kembali ke kartu input.
+     * Alurnya satu langkah: kartu input (default kosong) dengan grid
+     * aksi aktif 2 per baris di bawahnya. Ketik teks, ketuk aksi, selesai.
+     * Tanpa tombol GO dan tanpa tombol Batal; Back menutup aplikasi
+     * kembali ke aplikasi asal.
      */
     private var shareMode: Boolean = false
 
@@ -172,11 +171,6 @@ class MainActivity : Activity() {
     private fun goBack(): Boolean = when (screen) {
         SCREEN_SETTINGS -> { screen = SCREEN_DASHBOARD; render(); true }
         SCREEN_EDIT -> { clearDraft(); screen = SCREEN_SETTINGS; render(); true }
-        // Back dari daftar: kembali ke kartu input (mode share) / Dashboard.
-        SCREEN_PICKER -> {
-            screen = if (shareMode) SCREEN_SHARE_INPUT else SCREEN_DASHBOARD
-            render(); true
-        }
         // Back dari kartu input share: tutup, kembali ke aplikasi asal.
         SCREEN_SHARE_INPUT -> false
         SCREEN_CONFIRM -> { screen = pendingReturn; render(); true }
@@ -189,7 +183,6 @@ class MainActivity : Activity() {
             when (screen) {
                 SCREEN_SETTINGS -> showSettings()
                 SCREEN_EDIT -> showEdit()
-                SCREEN_PICKER -> showPicker()
                 SCREEN_SHARE_INPUT -> showShareInput()
                 SCREEN_CONFIRM -> showConfirm()
                 SCREEN_ERROR -> showError()
@@ -282,31 +275,19 @@ class MainActivity : Activity() {
         }, weightParams())
         content.addView(tools, topParams(12))
 
-        val goBtn = primaryButton("GO  \u2192") {
-            if (inputText.isNotBlank()) {
-                screen = SCREEN_PICKER
-                render()
-            }
-        }
-        fun refreshGo() {
-            val enabled = inputText.isNotBlank()
-            goBtn.isEnabled = enabled
-            goBtn.alpha = if (enabled) 1f else 0.45f
+        content.addView(sectionLabel("Aksi Aktif"), topParams(16))
+        val grid = actionGrid(SCREEN_DASHBOARD)
+        content.addView(grid, topParams(8))
+        fun refreshGrid() {
+            grid.alpha = if (inputText.isNotBlank()) 1f else 0.45f
         }
         input.addTextChangedListener(simpleWatcher {
             inputText = it
-            refreshGo()
+            refreshGrid()
         })
-        refreshGo()
-        content.addView(goBtn, topParams(12))
-
-        val activeCount = try {
-            store.list().count { it.enabled }
-        } catch (t: Throwable) {
-            0
-        }
+        refreshGrid()
         content.addView(
-            bodyText("$activeCount aksi aktif. Atur di gear kanan atas.", muted, 12f)
+            bodyText("Ketuk aksi untuk langsung membuka.", muted, 12f)
                 .apply { gravity = Gravity.CENTER },
             topParams(10)
         )
@@ -353,7 +334,7 @@ class MainActivity : Activity() {
         }
         cardView.addView(titleText("Lempar Teks", 19f))
         cardView.addView(
-            bodyText("Ketik teksnya dulu, lalu lempar.", muted, 12f),
+            bodyText("Ketik teksnya, lalu ketuk aksinya.", muted, 12f),
             topParams(3)
         )
 
@@ -387,102 +368,82 @@ class MainActivity : Activity() {
         }.apply { minimumHeight = dp(42); textSize = 14f }, weightParams())
         cardView.addView(tools, topParams(8))
 
-        val goBtn = primaryButton("GO  \u2192") {
-            if (inputText.isNotBlank()) {
-                screen = SCREEN_PICKER
-                render()
-            }
-        }
-        fun refreshGo() {
-            val enabled = inputText.isNotBlank()
-            goBtn.isEnabled = enabled
-            goBtn.alpha = if (enabled) 1f else 0.45f
+        val grid = actionGrid(SCREEN_SHARE_INPUT)
+        cardView.addView(grid, topParams(10))
+        fun refreshGrid() {
+            grid.alpha = if (inputText.isNotBlank()) 1f else 0.45f
         }
         input.addTextChangedListener(simpleWatcher {
             inputText = it
-            refreshGo()
+            refreshGrid()
         })
-        refreshGo()
-        goBtn.minimumHeight = dp(48)
-        cardView.addView(goBtn, topParams(10))
-
-        val footer = row().apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
-        footer.addView(textButton("Batal") { finish() })
-        cardView.addView(footer, topParams(2))
+        refreshGrid()
 
         addCenteredCard(root, cardView)
         setContentView(root)
     }
 
-    // ================= Buka Dengan (picker) =================
+    // ================= Grid aksi aktif =================
 
-    private fun showPicker() {
-        screen = SCREEN_PICKER
-        // Latar redup seperti dialog di atas aplikasi asal (referensi user).
-        val root = screenRoot(
-            backgroundColor = if (isNight) Color.BLACK else rgb(88, 94, 102)
-        )
-        val actions = store.list().filter { it.enabled }
-
-        val cardView = cardLayout(padding = 16).apply {
-            elevation = dp(8).toFloat()
+    /**
+     * Aksi aktif sebagai grid 2 per baris, langsung di bawah input.
+     * Ketuk aksi = langsung membuka tujuan. Tanpa GO, tanpa langkah picker.
+     */
+    private fun actionGrid(returnScreen: Int): View {
+        val actions = try {
+            store.list().filter { it.enabled }
+        } catch (t: Throwable) {
+            emptyList()
         }
-        cardView.addView(titleText("Buka Dengan", 19f))
-        cardView.addView(
-            bodyText(inputText.trim(), muted, 13f).apply {
-                maxLines = 2
-                ellipsize = TextUtils.TruncateAt.END
-            },
-            topParams(4)
-        )
-
         if (actions.isEmpty()) {
-            cardView.addView(
-                bodyText("Belum ada aksi aktif. Aktifkan atau buat aksi di Pengaturan.", muted, 14f),
-                topParams(16)
+            val empty = column()
+            empty.addView(
+                bodyText("Belum ada aksi aktif. Aktifkan atau buat aksi di Pengaturan.", muted, 13f)
             )
-            cardView.addView(primaryButton("Ke Pengaturan") {
+            empty.addView(primaryButton("Ke Pengaturan") {
                 screen = SCREEN_SETTINGS; render()
-            }, topParams(14))
-        } else {
-            val listContainer = column()
-            fun rebuild(filter: String) {
-                listContainer.removeAllViews()
-                val shown = actions.filter {
-                    filter.isBlank() || it.name.contains(filter, ignoreCase = true)
-                }
-                if (shown.isEmpty()) {
-                    listContainer.addView(
-                        bodyText("Tidak ada aksi yang cocok.", muted, 14f), topParams(14)
-                    )
-                }
-                shown.forEachIndexed { index, action ->
-                    if (index > 0) listContainer.addView(divider())
-                    listContainer.addView(actionRow(action, showControls = false) {
-                        openAction(action)
-                    })
-                }
-            }
-            if (actions.size > 8) {
-                val search = plainField("Cari aksi...")
-                search.addTextChangedListener(simpleWatcher { rebuild(it) })
-                cardView.addView(search, topParams(12))
-                cardView.addView(divider())
-            }
-            cardView.addView(listContainer, topParams(8))
-            rebuild("")
+            }, topParams(10))
+            return empty
         }
-
-        val footer = row().apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
-        footer.addView(textButton("Batal") {
-            if (shareMode) finish() else {
-                screen = SCREEN_DASHBOARD; render()
+        val grid = GridLayout(this).apply { columnCount = 2 }
+        for (action in actions) {
+            val tileView = row().apply {
+                background = rounded(tile, 12)
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+                minimumHeight = dp(56)
+                isClickable = true
+                setOnClickListener {
+                    try {
+                        if (inputText.isBlank()) {
+                            toast("Ketik teksnya dulu.")
+                        } else {
+                            openAction(action, returnScreen)
+                        }
+                    } catch (t: Throwable) {
+                        toast("Terjadi kesalahan: ${t.javaClass.simpleName}: ${t.message}")
+                    }
+                }
             }
-        })
-        cardView.addView(footer, topParams(4))
-
-        addCenteredCard(root, cardView)
-        setContentView(root)
+            tileView.addView(iconTile(action.icon, 36, fill = card), fixedParams(36, 36))
+            val texts = column()
+            texts.addView(bodyText(action.name, fg, 14f).apply {
+                setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            })
+            texts.addView(
+                bodyText(if (action.isDefault) "Default" else "Custom Action", muted, 11f)
+                    .apply { maxLines = 1 }
+            )
+            tileView.addView(texts, weightParams(leftMargin = 8))
+            grid.addView(tileView, GridLayout.LayoutParams().apply {
+                width = 0
+                height = GridLayout.LayoutParams.WRAP_CONTENT
+                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                setMargins(dp(4), dp(4), dp(4), dp(4))
+            })
+        }
+        return grid
     }
 
     /** Baris aksi: tile ikon, nama, subjudul, kontrol opsional, toggle opsional. */
@@ -508,7 +469,7 @@ class MainActivity : Activity() {
         rowView.addView(texts, weightParams(leftMargin = 12, rightMargin = 8))
 
         if (showControls) {
-            if (!action.isDefault) {
+            if (action.defaultKey != "google") {
                 rowView.addView(iconButton("\u270E", tile) {
                     editingId = action.id
                     clearDraft()
@@ -587,7 +548,8 @@ class MainActivity : Activity() {
         // --- Konfigurasi Default ---
         content.addView(sectionLabel("\u2304  Konfigurasi Default"), topParams(20))
         val actions = store.list()
-        val defaultAction = actions.firstOrNull { it.isDefault }
+        val defaultAction = actions.firstOrNull { it.defaultKey == "google" }
+            ?: actions.firstOrNull { it.isDefault }
         val defaultCard = cardLayout()
         val labelRow = row()
         labelRow.addView(bodyText("Template Google", muted, 13f), weightParams())
@@ -617,7 +579,7 @@ class MainActivity : Activity() {
             if (error != null) {
                 toast(error)
             } else if (defaultAction == null) {
-                store.insert("Google", "\uD83C\uDF10", template, null, isDefault = true)
+                store.insert("Google", "\uD83C\uDF10", template, null, defaultKey = "google")
                 toast("Aksi Google dibuat.")
                 render()
             } else {
@@ -638,7 +600,7 @@ class MainActivity : Activity() {
         // --- Open in Actions ---
         content.addView(sectionLabel("\u2304  Open in Actions"), topParams(20))
         val listCard = cardLayout()
-        listCard.addView(bodyText("Aksi aktif muncul saat menekan GO.", muted, 13f))
+        listCard.addView(bodyText("Aksi aktif muncul di bawah kotak input.", muted, 13f))
         if (actions.isEmpty()) {
             listCard.addView(bodyText("Belum ada aksi.", muted, 14f), topParams(12))
         }
@@ -655,7 +617,7 @@ class MainActivity : Activity() {
         content.addView(listCard, topParams(8))
 
         content.addView(
-            bodyText("Tema mengikuti sistem. Lempar Teks 1.6, lokal, tanpa akun.", muted, 12f)
+            bodyText("Tema mengikuti sistem. Lempar Teks 1.7, lokal, tanpa akun.", muted, 12f)
                 .apply { gravity = Gravity.CENTER },
             topParams(16)
         )
@@ -883,7 +845,7 @@ class MainActivity : Activity() {
             render()
         }, topParams(10))
 
-        if (existing != null && !existing.isDefault) {
+        if (existing != null && existing.defaultKey == null) {
             content.addView(secondaryButton("Hapus Aksi") {
                 store.delete(existing.id)
                 clearDraft()
@@ -906,9 +868,9 @@ class MainActivity : Activity() {
 
     // ================= Membuka tujuan =================
 
-    private fun openAction(action: CustomAction) {
+    private fun openAction(action: CustomAction, returnScreen: Int) {
         val url = TemplateEngine.fill(action.template, inputText)
-        openUrl(url, action.fallbackUrl, actionId = action.id, returnTo = SCREEN_PICKER)
+        openUrl(url, action.fallbackUrl, actionId = action.id, returnTo = returnScreen)
     }
 
     private fun openUrl(url: String, fallback: String?, actionId: Long, returnTo: Int) {
@@ -1210,11 +1172,12 @@ class MainActivity : Activity() {
         }
 
     /** Tile ikon membulat berisi emoji / inisial aksi. */
-    private fun iconTile(icon: String, sizeDp: Int): TextView = TextView(this).apply {
+    private fun iconTile(icon: String, sizeDp: Int, fill: Int? = null): TextView =
+        TextView(this).apply {
         text = icon
         gravity = Gravity.CENTER
         setTextColor(fg)
-        background = rounded(tile, 12)
+        background = rounded(fill ?: tile, 12)
         textSize = if (icon.length <= 2 && icon.all { it.isLetterOrDigit() }) 15f else 20f
         if (icon.length <= 2 && icon.all { it.isLetterOrDigit() }) {
             setTypeface(Typeface.DEFAULT, Typeface.BOLD)

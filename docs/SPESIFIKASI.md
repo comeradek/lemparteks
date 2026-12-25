@@ -22,45 +22,42 @@ Prinsip inti:
 ## 2. Alur Utama
 
 1. User membuka Lempar Teks dari launcher, Android Sharesheet, atau menu seleksi teks.
-2. Jika dibuka dari Sharesheet/seleksi teks, aplikasi TIDAK masuk ke Dashboard dan TIDAK langsung ke daftar Action: muncul kartu input melayang yang default-nya kosong untuk mengetik teks dulu; link dari share hanya dipakai jika tombol "Gunakan Link" ditekan, tekan GO, baru muncul daftar Action "Buka Dengan". Batal di kartu input menutup aplikasi kembali ke aplikasi asal; Back dari daftar kembali ke kartu input; selesai membuka tujuan menutup aplikasi.
+2. Jika dibuka dari Sharesheet/seleksi teks, aplikasi TIDAK masuk ke Dashboard: muncul kartu input melayang di tengah layar yang default-nya kosong, dengan grid aksi aktif (2 per baris) langsung di bawah input. Link dari share hanya dipakai jika tombol "Gunakan Link" ditekan. Back menutup aplikasi kembali ke aplikasi asal; selesai membuka tujuan juga menutup aplikasi.
 3. User mengetik, menempel, atau mengedit teks.
-4. User menekan tombol GO.
-5. Muncul dialog pemilihan Action di atas halaman input. Daftar Action tidak ditampilkan sebelum GO ditekan.
-6. User memilih satu Action.
-7. Lempar Teks mengganti placeholder pada template, memvalidasi hasil, lalu membuka URL/deep link tujuan.
-8. Jika gagal dibuka, tampil pesan kesalahan dan tombol salin URL hasil. Teks input tidak hilang.
+4. User langsung mengetuk satu aksi aktif di grid bawah input. Tidak ada tombol GO, tidak ada tombol Batal, tidak ada langkah picker terpisah.
+5. Lempar Teks mengganti placeholder pada template, memvalidasi hasil, lalu membuka URL/deep link tujuan.
+6. Jika gagal dibuka, tampil pesan kesalahan dan tombol salin URL hasil. Teks input tidak hilang.
 
 ## 3. Titik Masuk (Entry Points)
 
 - **Launcher** (`ACTION_MAIN`): halaman input kosong.
-- **Sharesheet** (`ACTION_SEND`, `text/plain`): tampilkan kartu input melayang yang default-nya kosong; `EXTRA_TEXT` disimpan dan hanya dimasukkan jika tombol "Gunakan Link" ditekan, lalu GO menuju daftar Action. Jangan memotong atau menebak isi teks, jangan masuk ke Dashboard, dan jangan langsung ke daftar.
-- **Seleksi teks** (`ACTION_PROCESS_TEXT`, `text/plain`): tampilkan kartu input melayang yang default-nya kosong; teks seleksi hanya dimasukkan jika tombol "Gunakan Link" ditekan, lalu GO menuju daftar Action.
+- **Sharesheet** (`ACTION_SEND`, `text/plain`): tampilkan kartu input melayang yang default-nya kosong; `EXTRA_TEXT` disimpan dan hanya dimasukkan jika tombol "Gunakan Link" ditekan, lalu ketuk aksi di grid bawah input. Jangan memotong atau menebak isi teks, jangan masuk ke Dashboard, dan jangan langsung ke daftar.
+- **Seleksi teks** (`ACTION_PROCESS_TEXT`, `text/plain`): tampilkan kartu input melayang yang default-nya kosong; teks seleksi hanya dimasukkan jika tombol "Gunakan Link" ditekan, lalu ketuk aksi di grid bawah input.
 
 Catatan: share dari aplikasi seperti Instagram sering hanya mengirim URL, bukan caption. Lempar Teks tidak menjanjikan judul atau nama produk terisi otomatis dari link saja.
 
 ## 4. Layar
 
-Aplikasi hanya punya **dua halaman**: Dashboard dan Pengaturan (ikon gear). Tambah/edit Action berupa dialog di dalam Pengaturan, bukan halaman tersendiri.
+Layar utama: Dashboard (launcher), kartu input melayang (share), Pengaturan (ikon gear), dan halaman Aksi Baru/Edit. Semua state di satu Activity, tanpa AlertDialog.
 
-Gaya UI terpilih: **D · Mono Kotak**. Hitam-putih, huruf monospace, semua sudut kotak tanpa lengkung, garis batas tegas 2dp, tombol GO hitam pekat dengan teks putih. Pada tema sistem gelap, warna dibalik menjadi putih di atas hitam dengan gaya yang sama. Tanpa gradasi, bayangan dekoratif, atau ilustrasi.
+Gaya UI mengikuti referensi user: latar abu terang, kartu putih membulat, tombol utama biru, tile ikon, toggle. Judul/tombol Title Case, deskripsi Sentence case. Kartu melayang ringkas dan pas di tengah layar. Mode gelap mengikuti sistem.
 
 ### 4.1 Dashboard
 
 - Kotak input teks multi-baris.
-- Tombol GO. Nonaktif jika input kosong atau hanya berisi spasi.
-- Tombol "Bersihkan link": menghapus URL (`http://`/`https://`) dari teks dan merapikan spasi berlebih. Ini pemrosesan teks deterministik, bukan deteksi konten. Berguna untuk teks share marketplace yang campur nama produk, harga, dan link.
+- Grid aksi aktif 2 per baris langsung di bawah input. Ketuk aksi untuk membuka tujuan; jika input kosong, aksi redup dan ketukan menampilkan pesan "Ketik teksnya dulu."
+- Tombol "Bersihkan Link": menghapus URL (`http://`/`https://`) dari teks dan merapikan spasi berlebih. Ini pemrosesan teks deterministik, bukan deteksi konten. Berguna untuk teks share marketplace yang campur nama produk, harga, dan link.
 - Tombol hapus teks.
 - Ikon gear di pojok kanan atas membuka halaman Pengaturan.
 - Teks input harus selamat dari rotasi layar dan process death (simpan di SavedState).
-- Daftar Action tidak ditampilkan di layar ini.
+- Aksi bawaan: Google dan YouTube.
 
-### 4.2 Dialog Pilih Action
+### 4.2 Grid Aksi Aktif
 
-- Muncul setelah GO ditekan, berupa dialog/pop-up di tengah layar, bukan halaman baru.
-- Menampilkan daftar baris berisi ikon (emoji), nama, dan preview URL hasil setiap Action, sesuai urutan yang diatur user.
-- Jika Action lebih dari 8, tampilkan kolom pencarian/filter di bagian atas dialog.
-- Ketuk Action untuk menjalankannya. Cegah double-tap membuka tujuan dua kali.
-- Tombol Batal menutup dialog tanpa menghapus teks input.
+- Tampil langsung di bawah input, baik di Dashboard maupun kartu input share. Satu baris berisi 2 aksi.
+- Setiap tile berisi ikon, nama, dan label Default/Custom Action, sesuai urutan yang diatur user.
+- Ketuk tile untuk langsung membuka tujuan. Cegah double-tap membuka tujuan dua kali.
+- Tidak ada tombol GO dan tidak ada tombol Batal di alur utama.
 
 ### 4.3 Pengaturan (ikon gear)
 
@@ -185,7 +182,7 @@ Prioritas teknis: **APK sangat ringan dan cepat dibuka**. Ini aplikasi sederhana
 
 Unit test parser dan validasi:
 
-- Input kosong/spasi saja: GO nonaktif, tidak membuka apa pun.
+- Input kosong/spasi saja: grid aksi redup, ketukan menampilkan pesan, tidak membuka apa pun.
 - `{encoded}` untuk teks berisi spasi, `&`, `?`, `#`, `%`, `+`, emoji, dan aksen.
 - `{slug}` untuk tanda baca berurutan, aksen, dan spasi di awal/akhir.
 - Placeholder berulang dan gabungan dalam satu template.
@@ -200,9 +197,9 @@ Unit test parser dan validasi:
 
 MVP dianggap selesai jika:
 
-1. User dapat mengetik teks, menekan GO, memilih Google, dan hasil pencarian terbuka dengan kata kunci yang benar ter-encode.
+1. User dapat mengetik teks, mengetuk Google atau YouTube di grid, dan hasil pencarian terbuka dengan kata kunci yang benar ter-encode.
 2. User dapat menambah Custom Action marketplace dan deep link custom, mengedit, menghapus, dan mengurutkannya.
-3. Lempar Teks muncul di Sharesheet dan menu seleksi teks; memilihnya menampilkan kartu input teks dulu (bukan Dashboard, bukan langsung daftar), lalu GO menampilkan daftar Action.
+3. Lempar Teks muncul di Sharesheet dan menu seleksi teks; memilihnya menampilkan kartu input di tengah layar dengan grid aksi aktif di bawahnya, tanpa tombol GO/Batal.
 4. Template tidak valid dan skema terblokir tidak dapat disimpan, dengan pesan kesalahan yang jelas.
 5. Deep link yang gagal tidak membuat aplikasi crash dan tidak menghilangkan teks input.
 6. Seluruh unit test lolos dan build GitHub Actions hijau menghasilkan APK debug yang dapat diinstall.
