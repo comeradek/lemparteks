@@ -205,3 +205,11 @@ MVP dianggap selesai jika:
 5. Deep link yang gagal tidak membuat aplikasi crash dan tidak menghilangkan teks input.
 6. Seluruh unit test lolos dan build GitHub Actions hijau menghasilkan APK debug yang dapat diinstall.
 7. APK rilis hasil minify berukuran di bawah 2 MB.
+
+
+Aksen visual (v2.0): gradasi lembut biru ke cyan pada header halaman, tombol
+utama, dan indikator tab aktif navigasi bawah. Kartu di Dashboard dan
+Pengaturan transparan berbingkai tipis; kartu melayang share tetap putih
+solid agar terbaca di atas aplikasi lain, dengan header gradasi yang sama.
+Ikon aksi tampil besar dan penuh di tile-nya, dan tile tidak memudar saat
+input kosong.

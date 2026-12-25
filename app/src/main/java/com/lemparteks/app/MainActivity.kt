@@ -96,6 +96,8 @@ class MainActivity : Activity() {
     private val tile get() = if (isNight) rgb(38, 49, 62) else rgb(231, 236, 243)
     private val dividerColor get() = if (isNight) rgb(43, 54, 68) else rgb(227, 231, 237)
     private val danger get() = rgb(198, 40, 40)
+    private val accentCyan get() = if (isNight) rgb(64, 170, 205) else rgb(47, 168, 201)
+    private val borderColor get() = if (isNight) rgb(51, 65, 85) else rgb(203, 214, 228)
 
     private fun rgb(r: Int, g: Int, b: Int): Int = Color.rgb(r, g, b)
 
@@ -236,12 +238,7 @@ class MainActivity : Activity() {
         val root = screenRoot()
         val content = column()
 
-        val header = row()
-        val titles = column()
-        titles.addView(titleText("Lempar Teks", 24f))
-        titles.addView(bodyText("Tempel teks, lempar ke mana saja.", muted, 13f))
-        header.addView(titles, weightParams())
-        content.addView(header)
+        content.addView(gradientHeader("Lempar Teks", "Tempel teks, lempar ke mana saja."))
 
         crashCard()?.let { content.addView(it, topParams(14)) }
 
@@ -278,7 +275,7 @@ class MainActivity : Activity() {
         val grid = actionGrid(SCREEN_DASHBOARD)
         content.addView(grid, topParams(8))
         fun refreshGrid() {
-            grid.alpha = if (inputText.isNotBlank()) 1f else 0.45f
+            grid.alpha = 1f
         }
         input.addTextChangedListener(simpleWatcher {
             inputText = it
@@ -331,14 +328,12 @@ class MainActivity : Activity() {
         val root = screenRoot(
             backgroundColor = if (isNight) Color.BLACK else rgb(88, 94, 102)
         )
-        val cardView = cardLayout(padding = 16).apply {
+        val cardView = cardLayout(padding = 16, solid = true).apply {
             elevation = dp(8).toFloat()
         }
-        cardView.addView(titleText("Lempar Teks", 19f))
-        cardView.addView(
-            bodyText("Ketik teksnya, lalu ketuk aksinya.", muted, 12f),
-            topParams(3)
-        )
+        cardView.addView(gradientHeader(
+            "Lempar Teks", "Ketik teksnya, lalu ketuk aksinya.", compact = true
+        ))
 
         val input = EditText(this).apply {
             setText(inputText)
@@ -373,7 +368,7 @@ class MainActivity : Activity() {
         val grid = actionGrid(SCREEN_SHARE_INPUT)
         cardView.addView(grid, topParams(10))
         fun refreshGrid() {
-            grid.alpha = if (inputText.isNotBlank()) 1f else 0.45f
+            grid.alpha = 1f
         }
         input.addTextChangedListener(simpleWatcher {
             inputText = it
@@ -410,9 +405,9 @@ class MainActivity : Activity() {
         val grid = GridLayout(this).apply { columnCount = 2 }
         for (action in actions) {
             val tileView = row().apply {
-                background = rounded(tile, 12)
+                background = outlined(14)
                 setPadding(dp(10), dp(8), dp(10), dp(8))
-                minimumHeight = dp(56)
+                minimumHeight = dp(64)
                 isClickable = true
                 setOnClickListener {
                     try {
@@ -426,7 +421,7 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            tileView.addView(iconTile(action.icon, 36, fill = card), fixedParams(36, 36))
+            tileView.addView(iconTile(action.icon, 48), fixedParams(48, 48))
             val texts = column()
             texts.addView(bodyText(action.name, fg, 14f).apply {
                 setTypeface(Typeface.DEFAULT, Typeface.BOLD)
@@ -458,7 +453,7 @@ class MainActivity : Activity() {
     ): View {
         val rowView = row()
         rowView.setPadding(0, dp(10), 0, dp(10))
-        rowView.addView(iconTile(action.icon, 48), fixedParams(48, 48))
+        rowView.addView(iconTile(action.icon, 56), fixedParams(56, 56))
 
         val texts = column()
         texts.addView(bodyText(action.name, fg, 16f).apply {
@@ -543,10 +538,9 @@ class MainActivity : Activity() {
         val root = screenRoot()
         val content = column()
 
-        val titles = column()
-        titles.addView(titleText("Pengaturan", 22f))
-        titles.addView(bodyText("Atur aksi yang muncul di bawah kotak input.", muted, 13f))
-        content.addView(titles)
+        content.addView(gradientHeader(
+            "Pengaturan", "Atur aksi yang muncul di bawah kotak input."
+        ))
 
         // --- Open in Actions ---
         val actions = store.list()
@@ -569,7 +563,7 @@ class MainActivity : Activity() {
         content.addView(listCard, topParams(8))
 
         content.addView(
-            bodyText("Versi 1.9", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 2.0", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 
@@ -856,7 +850,7 @@ class MainActivity : Activity() {
         screen = SCREEN_CONFIRM
         val root = screenRoot()
         val scheme = TemplateEngine.schemeOf(pendingUrl)
-        val cardView = cardLayout(padding = 16).apply {
+        val cardView = cardLayout(padding = 16, solid = true).apply {
             elevation = dp(8).toFloat()
         }
         cardView.addView(titleText("Buka Deep Link?", 19f))
@@ -943,7 +937,7 @@ class MainActivity : Activity() {
     private fun showError() {
         screen = SCREEN_ERROR
         val root = screenRoot()
-        val cardView = cardLayout(padding = 16).apply {
+        val cardView = cardLayout(padding = 16, solid = true).apply {
             elevation = dp(8).toFloat()
         }
         cardView.addView(titleText("Gagal Membuka", 19f))
@@ -974,6 +968,39 @@ class MainActivity : Activity() {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(radiusDp).toFloat()
             setColor(fill)
+        }
+
+    /** Aksen gradasi lembut biru ke cyan. */
+    private fun gradient(radiusDp: Int): GradientDrawable =
+        GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(primary, accentCyan)
+        ).apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(radiusDp).toFloat()
+        }
+
+    /** Latar transparan dengan bingkai tipis, menyatu dengan latar halaman. */
+    private fun outlined(radiusDp: Int): GradientDrawable =
+        GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(radiusDp).toFloat()
+            setColor(Color.TRANSPARENT)
+            setStroke(dp(1), borderColor)
+        }
+
+    /** Header halaman dengan aksen gradasi lembut. */
+    private fun gradientHeader(title: String, subtitle: String, compact: Boolean = false): View =
+        column().apply {
+            background = gradient(18)
+            setPadding(dp(18), dp(if (compact) 12 else 16), dp(18), dp(if (compact) 12 else 16))
+            addView(TextView(this@MainActivity).apply {
+                text = title
+                textSize = if (compact) 19f else 24f
+                setTextColor(Color.WHITE)
+                setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+            })
+            addView(bodyText(subtitle, rgb(220, 239, 255), 13f), topParams(3))
         }
 
     /** Root dengan padding aman dari status bar / navigation bar / keyboard. */
@@ -1039,11 +1066,12 @@ class MainActivity : Activity() {
         root.addView(scrollOf(content), fillParams())
     }
 
-    private fun cardLayout(padding: Int = 16): LinearLayout = column().apply {
-        background = rounded(card, 16)
-        elevation = dp(1).toFloat()
-        setPadding(dp(padding), dp(padding), dp(padding), dp(padding))
-    }
+    private fun cardLayout(padding: Int = 16, solid: Boolean = false): LinearLayout =
+        column().apply {
+            background = if (solid) rounded(card, 16) else outlined(16)
+            elevation = if (solid) dp(1).toFloat() else 0f
+            setPadding(dp(padding), dp(padding), dp(padding), dp(padding))
+        }
 
     private fun titleText(text: String, size: Float): TextView = TextView(this).apply {
         this.text = text
@@ -1095,7 +1123,7 @@ class MainActivity : Activity() {
             minimumHeight = dp(52)
             setTextColor(Color.WHITE)
             setTypeface(Typeface.DEFAULT, Typeface.BOLD)
-            background = rounded(primary, 12)
+            background = gradient(12)
             setPadding(dp(16), dp(10), dp(16), dp(10))
         }
 
@@ -1137,8 +1165,7 @@ class MainActivity : Activity() {
     /** Navigasi bawah 2 halaman: Dashboard dan Pengaturan. */
     private fun bottomNav(selected: Int): View {
         val nav = column().apply {
-            background = rounded(card, 16)
-            elevation = dp(4).toFloat()
+            background = outlined(16)
             setPadding(dp(8), dp(6), dp(8), dp(6))
         }
         val tabs = row()
@@ -1169,6 +1196,12 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER
                 if (isSelected) setTypeface(Typeface.DEFAULT, Typeface.BOLD)
             })
+            tabView.addView(View(this).apply {
+                background = if (isSelected) gradient(99) else null
+                layoutParams = LinearLayout.LayoutParams(dp(26), dp(5)).apply {
+                    topMargin = dp(3)
+                }
+            })
             return tabView
         }
         tabs.addView(tab("Dashboard", R.drawable.ic_home, SCREEN_DASHBOARD), weightParams())
@@ -1193,7 +1226,7 @@ class MainActivity : Activity() {
         gravity = Gravity.CENTER
         setTextColor(fg)
         background = rounded(fill ?: tile, 12)
-        textSize = if (icon.length <= 2 && icon.all { it.isLetterOrDigit() }) 15f else 20f
+        textSize = if (icon.length <= 2 && icon.all { it.isLetterOrDigit() }) sizeDp * 0.38f else sizeDp * 0.62f
         if (icon.length <= 2 && icon.all { it.isLetterOrDigit() }) {
             setTypeface(Typeface.DEFAULT, Typeface.BOLD)
         }
@@ -1205,7 +1238,7 @@ class MainActivity : Activity() {
         Button(this).apply {
             text = icon
             isAllCaps = false
-            textSize = 22f
+            textSize = sizeDp * 0.55f
             setTextColor(fg)
             background = rounded(tile, 14)
             minWidth = 0
