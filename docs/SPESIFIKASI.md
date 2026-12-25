@@ -1,0 +1,209 @@
+# Lempar Teks — Spesifikasi Final MVP
+
+Tanggal: 26 Desember 2026
+Status: Terkunci untuk implementasi MVP
+Nama aplikasi: Lempar Teks
+Application ID: `com.lemparteks.app`
+Platform: Android native, Kotlin, Android Views bawaan framework. Aplikasi sederhana dan sangat ringan; tampilan cukup bersih dan fungsional, tidak perlu menarik atau mewah.
+
+## 1. Konsep
+
+Lempar Teks adalah jembatan dari teks yang dimasukkan user ke tujuan yang dipilih user melalui Custom Action.
+
+Prinsip inti:
+
+- Input manual. Tidak ada deteksi konten otomatis, AI, scraping, API eksternal, akun, server, atau sinkronisasi cloud.
+- User menentukan sendiri seluruh tujuan melalui Custom Action.
+- Mendukung URL `https`/`http` dan deep link skema custom aplikasi.
+- Penyimpanan lokal. Aplikasi ringan, cepat, dan fungsional.
+- Action bawaan hanya satu: Google.
+- Marketplace (Shopee, Tokopedia, Lazada, dan lain-lain) bukan preset bawaan. User menambahkannya sendiri sebagai Custom Action.
+
+## 2. Alur Utama
+
+1. User membuka Lempar Teks dari launcher, Android Sharesheet, atau menu seleksi teks.
+2. Jika ada teks yang dibagikan, teks itu mengisi kotak input dan tetap bisa diedit.
+3. User mengetik, menempel, atau mengedit teks.
+4. User menekan tombol GO.
+5. Muncul dialog pemilihan Action di atas halaman input. Daftar Action tidak ditampilkan sebelum GO ditekan.
+6. User memilih satu Action.
+7. Lempar Teks mengganti placeholder pada template, memvalidasi hasil, lalu membuka URL/deep link tujuan.
+8. Jika gagal dibuka, tampil pesan kesalahan dan tombol salin URL hasil. Teks input tidak hilang.
+
+## 3. Titik Masuk (Entry Points)
+
+- **Launcher** (`ACTION_MAIN`): halaman input kosong.
+- **Sharesheet** (`ACTION_SEND`, `text/plain`): isi input dari `EXTRA_TEXT` apa adanya, termasuk jika berisi campuran teks dan URL. Jangan memotong atau menebak isi teks.
+- **Seleksi teks** (`ACTION_PROCESS_TEXT`, `text/plain`): isi input dari teks yang diseleksi user di aplikasi lain.
+
+Catatan: share dari aplikasi seperti Instagram sering hanya mengirim URL, bukan caption. Lempar Teks tidak menjanjikan judul atau nama produk terisi otomatis dari link saja.
+
+## 4. Layar
+
+Aplikasi hanya punya **dua halaman**: Dashboard dan Pengaturan (ikon gear). Tambah/edit Action berupa dialog di dalam Pengaturan, bukan halaman tersendiri.
+
+Gaya UI terpilih: **D · Mono Kotak**. Hitam-putih, huruf monospace, semua sudut kotak tanpa lengkung, garis batas tegas 2dp, tombol GO hitam pekat dengan teks putih. Pada tema sistem gelap, warna dibalik menjadi putih di atas hitam dengan gaya yang sama. Tanpa gradasi, bayangan dekoratif, atau ilustrasi.
+
+### 4.1 Dashboard
+
+- Kotak input teks multi-baris.
+- Tombol GO. Nonaktif jika input kosong atau hanya berisi spasi.
+- Tombol "Bersihkan link": menghapus URL (`http://`/`https://`) dari teks dan merapikan spasi berlebih. Ini pemrosesan teks deterministik, bukan deteksi konten. Berguna untuk teks share marketplace yang campur nama produk, harga, dan link.
+- Tombol hapus teks.
+- Ikon gear di pojok kanan atas membuka halaman Pengaturan.
+- Teks input harus selamat dari rotasi layar dan process death (simpan di SavedState).
+- Daftar Action tidak ditampilkan di layar ini.
+
+### 4.2 Dialog Pilih Action
+
+- Muncul setelah GO ditekan, berupa dialog/pop-up di tengah layar, bukan halaman baru.
+- Menampilkan daftar baris berisi ikon (emoji), nama, dan preview URL hasil setiap Action, sesuai urutan yang diatur user.
+- Jika Action lebih dari 8, tampilkan kolom pencarian/filter di bagian atas dialog.
+- Ketuk Action untuk menjalankannya. Cegah double-tap membuka tujuan dua kali.
+- Tombol Batal menutup dialog tanpa menghapus teks input.
+
+### 4.3 Pengaturan (ikon gear)
+
+- Daftar seluruh Action.
+- Tambah, edit, dan hapus Action. Hapus meminta konfirmasi.
+- Mengatur urutan dengan tombol naik/turun. Drag-and-drop tidak diperlukan.
+- Tombol pulihkan Action bawaan (Google) jika pernah dihapus.
+- Tentang aplikasi dan versi.
+- Tema mengikuti sistem. Pilihan tema manual ditunda.
+- Tombol kembali ke Dashboard.
+
+### 4.4 Dialog Tambah/Edit Action (di dalam Pengaturan)
+
+- Nama Action (wajib).
+- Pemilihan ikon dari grid emoji.
+- Template URL/deep link (wajib).
+- Fallback URL opsional (hanya `https`/`http`), dibuka jika deep link utama gagal.
+- Daftar placeholder yang dapat diketuk untuk disisipkan ke template.
+- Preview hasil template memakai contoh teks, diperbarui real-time.
+- Tombol "Uji Buka" untuk mencoba template dengan teks contoh.
+- Tombol Simpan dan Batal. Simpan gagal jika validasi tidak lolos, dengan pesan yang menyebut masalahnya.
+
+## 5. Placeholder Final MVP
+
+Hanya enam placeholder berikut. Placeholder metadata seperti `{tmdbId}`, `{imdbId}`, `{season}`, `{episode}`, `{year}`, `{type}`, `{country}` **tidak didukung** karena tidak ada sumber datanya.
+
+| Placeholder | Definisi |
+|---|---|
+| `{query}` | Teks input setelah trim spasi di awal/akhir. Mentah, tanpa encoding. Beri peringatan di editor bahwa karakter seperti `&`, `?`, `#`, dan spasi dapat merusak URL. |
+| `{encoded}` | Teks input setelah trim, lalu percent-encoding UTF-8. Spasi menjadi `%20`. Karakter unreserved `A-Z a-z 0-9 - . _ ~` tidak di-encode. Ini placeholder yang direkomendasikan untuk kata pencarian. |
+| `{slug}` | Huruf kecil, aksen/diakritik dihilangkan (normalisasi NFD), setiap rangkaian karakter bukan alfanumerik diganti satu tanda `-`, tanda `-` di awal/akhir dibuang. |
+| `{lowercase}` | Teks setelah trim, seluruhnya huruf kecil (Locale.ROOT). Mentah, tanpa encoding. |
+| `{uppercase}` | Teks setelah trim, seluruhnya huruf besar (Locale.ROOT). Mentah, tanpa encoding. |
+| `{firstword}` | Kata pertama setelah trim. Mentah, tanpa encoding. |
+
+Aturan parser:
+
+- Setiap placeholder diproses independen. Hasil satu placeholder tidak memengaruhi placeholder lain.
+- Placeholder boleh dipakai berulang dan digabung dalam satu template, contoh `https://contoh.com/{slug}?q={encoded}`.
+- Nama placeholder case-sensitive dan tanpa spasi: `{ query }` tidak valid.
+- Placeholder tidak dikenal menyebabkan template gagal disimpan, dengan pesan menyebut placeholder yang salah.
+- Tidak ada escape untuk kurung kurawal literal di MVP. Karakter `{` dan `}` di template hanya untuk placeholder.
+- Placeholder tidak bisa dirangkai transformasinya (misalnya encoded dari lowercase) di MVP.
+
+Contoh template:
+
+```text
+Google (bawaan)  https://www.google.com/search?q={encoded}
+Marketplace      https://shopee.co.id/search?keyword={encoded}
+Deep link        contohapp://search?q={encoded}
+Slug             https://contoh.com/judul/{slug}
+```
+
+## 6. Kebijakan Skema dan Keamanan
+
+Template dan hasil akhir divalidasi sebelum disimpan dan sebelum dibuka.
+
+- **`https` dan `http`**: bebas dibuka. Jika aplikasi tujuan mendukung App Links, Android membuka aplikasinya; jika tidak, dibuka di browser.
+- **Diblokir total, tidak bisa disimpan**: `intent`, `file`, `content`, `javascript`, `data`, `blob`, `view-source`, `about`, `chrome`, `filesystem`.
+- **Perlu konfirmasi user sebelum dibuka**: `tel`, `sms`, `smsto`, `mailto`, `geo`, `market`, dan semua skema custom aplikasi.
+  - Konfirmasi menampilkan skema dan tujuan, contoh: "Action ini akan membuka `contohapp://`. Lanjut?"
+  - User dapat memilih "Jangan tanya lagi untuk Action ini". Pilihan itu disimpan per Action (`trustedScheme`).
+  - Jika template diedit dan skemanya berubah, status percaya direset.
+- Skema harus cocok dengan pola `[a-z][a-z0-9+.-]*` setelah diubah ke huruf kecil. Template mengandung karakter kontrol atau baris baru ditolak.
+- Fallback URL hanya boleh `https`/`http`.
+
+Membuka tujuan memakai `Intent(ACTION_VIEW, uri)`. Tangani `ActivityNotFoundException` dan `SecurityException`: jika ada fallback URL, buka fallback; jika tidak, tampilkan pesan gagal dan tombol salin URL hasil.
+
+Deep link tetap berfungsi penuh. Yang dibatasi hanya skema yang dapat memicu aksi berbahaya di perangkat, bukan deep link normal.
+
+## 7. Model Data
+
+Penyimpanan Action memakai **SQLite bawaan Android** melalui `SQLiteOpenHelper`, tanpa Room, demi APK yang sangat ringan. Skemanya hanya satu tabel sederhana, jadi migrasi manual berversi sudah cukup. Pengaturan dan penanda seed awal memakai `SharedPreferences` bawaan, tanpa DataStore. Jangan menyimpan daftar Action sebagai satu blob JSON.
+
+Entitas `CustomAction`:
+
+| Field | Tipe | Catatan |
+|---|---|---|
+| `id` | Long, auto-generate | Primary key |
+| `name` | String | Wajib, tidak kosong |
+| `icon` | String | Satu emoji |
+| `template` | String | Wajib, lolos validasi placeholder dan skema |
+| `fallbackUrl` | String? | Opsional, hanya `https`/`http` |
+| `sortOrder` | Int | Urutan tampil; ditukar saat tombol naik/turun ditekan |
+| `trustedScheme` | Boolean | User sudah menyetujui skema custom Action ini |
+| `isDefault` | Boolean | True hanya untuk Action bawaan Google |
+| `createdAt` | Long | Epoch millis |
+| `updatedAt` | Long | Epoch millis |
+
+Seed awal: satu Action Google, `https://www.google.com/search?q={encoded}`, hanya dibuat sekali pada instalasi pertama. Jika user menghapusnya, jangan dibuat ulang otomatis; pemulihan hanya lewat tombol di Pengaturan.
+
+## 8. Di Luar Scope MVP
+
+Ditunda ke versi berikutnya, jangan dibangun sekarang:
+
+- Favorit dan sembunyikan Action.
+- Duplikasi Action.
+- Riwayat teks.
+- Ekspor/impor konfigurasi. (Saat dibangun nanti: wajib validasi skema dan konfirmasi daftar Action sebelum impor disimpan.)
+- Placeholder metadata dan integrasi API apa pun.
+- Placeholder `{url}` dan `{textWithoutUrl}`.
+- Ikon dari favicon/internet. Ikon MVP hanya emoji bawaan.
+- Akun, cloud, sinkronisasi, browser internal, rekomendasi.
+
+## 9. Teknis
+
+Prioritas teknis: **APK sangat ringan dan cepat dibuka**. Ini aplikasi sederhana, jadi tampilan cukup bersih, jelas, dan fungsional. Tidak perlu animasi, ilustrasi, atau desain yang menarik secara visual.
+
+- Kotlin, single-activity, Android Views bawaan framework (`EditText`, `Button`, `ListView`, `AlertDialog`, `GridView` untuk pilihan emoji).
+- Tanpa Jetpack Compose, tanpa Material Components, tanpa AppCompat, tanpa RecyclerView. Tema memakai tema bawaan Android.
+- Tanpa library pihak ketiga. Dependensi praktis hanya Kotlin standard library. Hindari AndroidX kecuali benar-benar terpaksa.
+- SQLite bawaan (`SQLiteOpenHelper`) untuk Action, `SharedPreferences` untuk pengaturan. Tanpa Room dan DataStore.
+- Tanpa font kustom, tanpa gambar raster. Ikon aplikasi satu vector drawable, ikon Action memakai emoji sistem.
+- Build rilis wajib `minifyEnabled` dan `shrinkResources` aktif (R8). Batasi bahasa resource yang dibundel seperlunya.
+- Target ukuran: APK rilis di bawah 2 MB, idealnya di bawah 1 MB. APK debug dari CI akan lebih besar karena tanpa minify; itu normal dan bukan ukuran final.
+- `minSdk` 26. `targetSdk` mengikuti versi stabil terbaru saat build.
+- Tidak ada izin khusus. Tidak ada akses internet dari aplikasi itu sendiri; membuka URL diserahkan ke aplikasi/browser tujuan.
+- Ikon aplikasi dan nama: Lempar Teks. Jangan memakai logo marketplace atau layanan lain di materi Play Store seolah didukung resmi.
+- Build dan CI melalui GitHub Actions: push ke `main` menjalankan unit test dan `assembleDebug`, APK tersedia sebagai artifact. APK rilis memerlukan signing key yang disimpan sebagai GitHub Secrets, dibahas terpisah sebelum rilis.
+
+## 10. Pengujian Wajib
+
+Unit test parser dan validasi:
+
+- Input kosong/spasi saja: GO nonaktif, tidak membuka apa pun.
+- `{encoded}` untuk teks berisi spasi, `&`, `?`, `#`, `%`, `+`, emoji, dan aksen.
+- `{slug}` untuk tanda baca berurutan, aksen, dan spasi di awal/akhir.
+- Placeholder berulang dan gabungan dalam satu template.
+- Placeholder tidak dikenal: gagal simpan dengan pesan yang benar.
+- Skema terblokir (`intent://`, `file://`, `javascript:`) gagal disimpan.
+- Skema custom: konfirmasi muncul pertama kali, tidak muncul lagi setelah dipercaya, muncul lagi setelah skema template diganti.
+- Deep link ke aplikasi yang tidak terpasang: fallback dibuka, atau pesan gagal plus salin URL.
+- Share teks campuran nama produk dan URL, lalu tombol "Bersihkan link".
+- Rotasi layar dan process death tidak menghilangkan teks input.
+
+## 11. Kriteria Penerimaan MVP
+
+MVP dianggap selesai jika:
+
+1. User dapat mengetik teks, menekan GO, memilih Google, dan hasil pencarian terbuka dengan kata kunci yang benar ter-encode.
+2. User dapat menambah Custom Action marketplace dan deep link custom, mengedit, menghapus, dan mengurutkannya.
+3. Lempar Teks muncul di Sharesheet dan menu seleksi teks, dan teks yang dibagikan mengisi input.
+4. Template tidak valid dan skema terblokir tidak dapat disimpan, dengan pesan kesalahan yang jelas.
+5. Deep link yang gagal tidak membuat aplikasi crash dan tidak menghilangkan teks input.
+6. Seluruh unit test lolos dan build GitHub Actions hijau menghasilkan APK debug yang dapat diinstall.
+7. APK rilis hasil minify berukuran di bawah 2 MB.
