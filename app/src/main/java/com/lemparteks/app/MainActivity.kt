@@ -24,6 +24,8 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.GridLayout
+import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
@@ -239,9 +241,6 @@ class MainActivity : Activity() {
         titles.addView(titleText("Lempar Teks", 24f))
         titles.addView(bodyText("Tempel teks, lempar ke mana saja.", muted, 13f))
         header.addView(titles, weightParams())
-        header.addView(iconButton("\u2699", card) {
-            screen = SCREEN_SETTINGS; render()
-        }, fixedParams(44, 44))
         content.addView(header)
 
         crashCard()?.let { content.addView(it, topParams(14)) }
@@ -292,7 +291,10 @@ class MainActivity : Activity() {
             topParams(10)
         )
 
-        root.addView(scrollOf(content), fillParams())
+        root.addView(scrollOf(content), LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        root.addView(bottomNav(SCREEN_DASHBOARD))
         setContentView(root)
     }
 
@@ -450,6 +452,8 @@ class MainActivity : Activity() {
     private fun actionRow(
         action: CustomAction,
         showControls: Boolean,
+        index: Int = 0,
+        total: Int = 1,
         onClick: (() -> Unit)? = null
     ): View {
         val rowView = row()
@@ -469,20 +473,24 @@ class MainActivity : Activity() {
         rowView.addView(texts, weightParams(leftMargin = 12, rightMargin = 8))
 
         if (showControls) {
-            if (action.defaultKey != "google") {
-                rowView.addView(iconButton("\u270E", tile) {
-                    editingId = action.id
-                    clearDraft()
-                    screen = SCREEN_EDIT
-                    render()
-                }, fixedParams(40, 40))
-                rowView.addView(iconButton("\u2303", tile) {
-                    store.move(action.id, -1); render()
-                }, fixedParams(40, 40).apply { leftMargin = dp(6) })
-                rowView.addView(iconButton("\u2304", tile) {
-                    store.move(action.id, 1); render()
-                }, fixedParams(40, 40).apply { leftMargin = dp(6) })
-            }
+            rowView.addView(drawableIconButton(R.drawable.ic_edit, "Edit") {
+                editingId = action.id
+                clearDraft()
+                screen = SCREEN_EDIT
+                render()
+            }, fixedParams(40, 40))
+            rowView.addView(drawableIconButton(R.drawable.ic_chevron_up, "Naik") {
+                store.move(action.id, -1); render()
+            }.apply {
+                isEnabled = index > 0
+                alpha = if (index > 0) 1f else 0.3f
+            }, fixedParams(40, 40).apply { leftMargin = dp(6) })
+            rowView.addView(drawableIconButton(R.drawable.ic_chevron_down, "Turun") {
+                store.move(action.id, 1); render()
+            }.apply {
+                isEnabled = index < total - 1
+                alpha = if (index < total - 1) 1f else 0.3f
+            }, fixedParams(40, 40).apply { leftMargin = dp(6) })
             val toggle = Switch(this).apply {
                 isChecked = action.enabled
                 showText = false
@@ -535,70 +543,14 @@ class MainActivity : Activity() {
         val root = screenRoot()
         val content = column()
 
-        val header = row()
-        header.addView(iconButton("\u2190", card) {
-            screen = SCREEN_DASHBOARD; render()
-        }, fixedParams(40, 40))
         val titles = column()
-        titles.addView(titleText("Pengaturan Lanjutan", 22f))
-        titles.addView(bodyText("Konfigurasi dan aksi share.", muted, 13f))
-        header.addView(titles, weightParams(leftMargin = 12))
-        content.addView(header)
-
-        // --- Konfigurasi Default ---
-        content.addView(sectionLabel("\u2304  Konfigurasi Default"), topParams(20))
-        val actions = store.list()
-        val defaultAction = actions.firstOrNull { it.defaultKey == "google" }
-            ?: actions.firstOrNull { it.isDefault }
-        val defaultCard = cardLayout()
-        val labelRow = row()
-        labelRow.addView(bodyText("Template Google", muted, 13f), weightParams())
-        labelRow.addView(bodyText("Default", muted, 12f))
-        defaultCard.addView(labelRow)
-        val templateField = plainField("https://www.google.com/search?q={encoded}").apply {
-            setText(defaultAction?.template ?: DEFAULT_TEMPLATE)
-            textSize = 15f
-        }
-        defaultCard.addView(templateField, topParams(6))
-        defaultCard.addView(divider())
-        defaultCard.addView(
-            bodyText(
-                "Placeholder: " + TemplateEngine.PLACEHOLDERS.joinToString(" ") { "{$it}" },
-                muted, 12f
-            ),
-            topParams(8)
-        )
-        val defaultButtons = row()
-        defaultButtons.addView(secondaryButton("Pakai Default") {
-            templateField.setText(DEFAULT_TEMPLATE)
-            templateField.setSelection(templateField.text.length)
-        }, weightParams(rightMargin = 10))
-        defaultButtons.addView(primaryButton("Simpan") {
-            val template = templateField.text.toString().trim()
-            val error = TemplateEngine.validateTemplate(template)
-            if (error != null) {
-                toast(error)
-            } else if (defaultAction == null) {
-                store.insert("Google", "\uD83C\uDF10", template, null, defaultKey = "google")
-                toast("Aksi Google dibuat.")
-                render()
-            } else {
-                store.update(
-                    defaultAction.id, defaultAction.name, defaultAction.icon,
-                    template, defaultAction.fallbackUrl,
-                    trustedScheme = defaultAction.trustedScheme &&
-                        TemplateEngine.schemeOf(defaultAction.template) ==
-                        TemplateEngine.schemeOf(template)
-                )
-                toast("Template Google disimpan.")
-                render()
-            }
-        }, weightParams())
-        defaultCard.addView(defaultButtons, topParams(12))
-        content.addView(defaultCard, topParams(8))
+        titles.addView(titleText("Pengaturan", 22f))
+        titles.addView(bodyText("Atur aksi yang muncul di bawah kotak input.", muted, 13f))
+        content.addView(titles)
 
         // --- Open in Actions ---
-        content.addView(sectionLabel("\u2304  Open in Actions"), topParams(20))
+        val actions = store.list()
+        content.addView(sectionLabel("Open in Actions"), topParams(18))
         val listCard = cardLayout()
         listCard.addView(bodyText("Aksi aktif muncul di bawah kotak input.", muted, 13f))
         if (actions.isEmpty()) {
@@ -606,7 +558,7 @@ class MainActivity : Activity() {
         }
         actions.forEachIndexed { index, action ->
             if (index > 0) listCard.addView(divider())
-            listCard.addView(actionRow(action, showControls = true))
+            listCard.addView(actionRow(action, showControls = true, index = index, total = actions.size))
         }
         listCard.addView(primaryButton("Buat Aksi Baru") {
             editingId = -1L
@@ -617,12 +569,14 @@ class MainActivity : Activity() {
         content.addView(listCard, topParams(8))
 
         content.addView(
-            bodyText("Tema mengikuti sistem. Lempar Teks 1.7, lokal, tanpa akun.", muted, 12f)
-                .apply { gravity = Gravity.CENTER },
+            bodyText("Versi 1.8", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 
-        root.addView(scrollOf(content), fillParams())
+        root.addView(scrollOf(content), LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        root.addView(bottomNav(SCREEN_SETTINGS))
         setContentView(root)
     }
 
@@ -1162,6 +1116,67 @@ class MainActivity : Activity() {
             setPadding(dp(14), dp(8), dp(6), dp(8))
         }
 
+    /** Tombol ikon vektor (pensil/chevron) dengan warna mengikuti tema. */
+    private fun drawableIconButton(resId: Int, description: String, onClick: () -> Unit):
+        ImageButton = ImageButton(this).apply {
+            setImageResource(resId)
+            setColorFilter(fg)
+            contentDescription = description
+            background = rounded(tile, 12)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setOnClickListener {
+                try {
+                    onClick()
+                } catch (t: Throwable) {
+                    toast("Terjadi kesalahan: ${t.javaClass.simpleName}: ${t.message}")
+                }
+            }
+        }
+
+    /** Navigasi bawah 2 halaman: Dashboard dan Pengaturan. */
+    private fun bottomNav(selected: Int): View {
+        val nav = column().apply {
+            background = rounded(card, 16)
+            elevation = dp(4).toFloat()
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+        }
+        val tabs = row()
+        fun tab(label: String, iconRes: Int, target: Int): View {
+            val isSelected = selected == target
+            val color = if (isSelected) primary else muted
+            val tabView = column().apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(4), 0, dp(4))
+                isClickable = true
+                setOnClickListener {
+                    try {
+                        if (!isSelected) {
+                            screen = target
+                            render()
+                        }
+                    } catch (t: Throwable) {
+                        toast("Terjadi kesalahan: ${t.javaClass.simpleName}: ${t.message}")
+                    }
+                }
+            }
+            tabView.addView(ImageView(this).apply {
+                setImageResource(iconRes)
+                setColorFilter(color)
+                layoutParams = LinearLayout.LayoutParams(dp(24), dp(24))
+            })
+            tabView.addView(bodyText(label, color, 12f).apply {
+                gravity = Gravity.CENTER
+                if (isSelected) setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+            })
+            return tabView
+        }
+        tabs.addView(tab("Dashboard", R.drawable.ic_home, SCREEN_DASHBOARD), weightParams())
+        tabs.addView(tab("Pengaturan", R.drawable.ic_settings, SCREEN_SETTINGS), weightParams())
+        nav.addView(tabs)
+        return nav
+    }
+
     private fun iconButton(label: String, fill: Int, onClick: () -> Unit): Button =
         baseButton(label, onClick).apply {
             textSize = 18f
@@ -1262,8 +1277,6 @@ class MainActivity : Activity() {
         private const val KEY_SHARED_ORIGINAL = "shared_original"
         private const val PREFS = "lemparteks_prefs"
         private const val KEY_CRASH = "crash_log"
-
-        private const val DEFAULT_TEMPLATE = "https://www.google.com/search?q={encoded}"
 
         private val EMOJI_CHOICES = listOf(
             "\uD83D\uDD17", "\uD83C\uDF10", "\uD83D\uDD0E", "\uD83D\uDED2", "\u25B6\uFE0F",

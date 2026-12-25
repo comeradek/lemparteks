@@ -38,7 +38,7 @@ Catatan: share dari aplikasi seperti Instagram sering hanya mengirim URL, bukan 
 
 ## 4. Layar
 
-Layar utama: Dashboard (launcher), kartu input melayang (share), Pengaturan (ikon gear), dan halaman Aksi Baru/Edit. Semua state di satu Activity, tanpa AlertDialog.
+Layar utama: Dashboard (launcher), kartu input melayang (share), Pengaturan (navigasi bawah), dan halaman Aksi Baru/Edit. Semua state di satu Activity, tanpa AlertDialog.
 
 Gaya UI mengikuti referensi user: latar abu terang, kartu putih membulat, tombol utama biru, tile ikon, toggle. Judul/tombol Title Case, deskripsi Sentence case. Kartu melayang ringkas dan pas di tengah layar. Mode gelap mengikuti sistem.
 
@@ -48,7 +48,7 @@ Gaya UI mengikuti referensi user: latar abu terang, kartu putih membulat, tombol
 - Grid aksi aktif 2 per baris langsung di bawah input. Ketuk aksi untuk membuka tujuan; jika input kosong, aksi redup dan ketukan menampilkan pesan "Ketik teksnya dulu."
 - Tombol "Bersihkan Link": menghapus URL (`http://`/`https://`) dari teks dan merapikan spasi berlebih. Ini pemrosesan teks deterministik, bukan deteksi konten. Berguna untuk teks share marketplace yang campur nama produk, harga, dan link.
 - Tombol hapus teks.
-- Ikon gear di pojok kanan atas membuka halaman Pengaturan.
+- Navigasi bawah 2 halaman: Dashboard dan Pengaturan.
 - Teks input harus selamat dari rotasi layar dan process death (simpan di SavedState).
 - Aksi bawaan: Google dan YouTube.
 
@@ -59,12 +59,13 @@ Gaya UI mengikuti referensi user: latar abu terang, kartu putih membulat, tombol
 - Ketuk tile untuk langsung membuka tujuan. Cegah double-tap membuka tujuan dua kali.
 - Tidak ada tombol GO dan tidak ada tombol Batal di alur utama.
 
-### 4.3 Pengaturan (ikon gear)
+### 4.3 Pengaturan (navigasi bawah)
 
 - Daftar seluruh Action.
 - Tambah, edit, dan hapus Action. Hapus meminta konfirmasi.
 - Mengatur urutan dengan tombol naik/turun. Drag-and-drop tidak diperlukan.
-- Tombol pulihkan Action bawaan (Google) jika pernah dihapus.
+- Aksi bawaan Google dan YouTube sama-sama bisa diedit, diurutkan, dan dinonaktifkan lewat toggle; tidak bisa dihapus.
+- Footer Pengaturan hanya menampilkan versi, format "Versi x.y".
 - Tentang aplikasi dan versi.
 - Tema mengikuti sistem. Pilihan tema manual ditunda.
 - Tombol kembali ke Dashboard.
