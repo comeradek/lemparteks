@@ -569,7 +569,7 @@ class MainActivity : Activity() {
         content.addView(listCard, topParams(8))
 
         content.addView(
-            bodyText("Versi 1.8", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 1.9", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 

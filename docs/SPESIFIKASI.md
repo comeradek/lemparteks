@@ -171,7 +171,7 @@ Prioritas teknis: **APK sangat ringan dan cepat dibuka**. Ini aplikasi sederhana
 - Tanpa Jetpack Compose, tanpa Material Components, tanpa AppCompat, tanpa RecyclerView. Tema memakai tema bawaan Android.
 - Tanpa library pihak ketiga. Dependensi praktis hanya Kotlin standard library. Hindari AndroidX kecuali benar-benar terpaksa.
 - SQLite bawaan (`SQLiteOpenHelper`) untuk Action, `SharedPreferences` untuk pengaturan. Tanpa Room dan DataStore.
-- Tanpa font kustom, tanpa gambar raster. Ikon aplikasi satu vector drawable, ikon Action memakai emoji sistem.
+- Tanpa font kustom. Ikon aplikasi: bola kertas diremas putih berisi coretan teks di atas biru tua `#01337B`, tanpa arc dan tanpa aksen cyan, sebagai adaptive icon (foreground WebP ringan di `drawable-nodpi`, background warna, plus monochrome untuk themed icon). Ikon Action memakai emoji sistem.
 - Build rilis wajib `minifyEnabled` dan `shrinkResources` aktif (R8). Batasi bahasa resource yang dibundel seperlunya.
 - Target ukuran: APK rilis di bawah 2 MB, idealnya di bawah 1 MB. APK debug dari CI akan lebih besar karena tanpa minify; itu normal dan bukan ukuran final.
 - `minSdk` 26. `targetSdk` mengikuti versi stabil terbaru saat build.
