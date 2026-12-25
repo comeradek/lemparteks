@@ -98,6 +98,8 @@ class MainActivity : Activity() {
     private val danger get() = rgb(198, 40, 40)
     private val accentCyan get() = if (isNight) rgb(64, 170, 205) else rgb(47, 168, 201)
     private val borderColor get() = if (isNight) rgb(51, 65, 85) else rgb(203, 214, 228)
+    /** Lapisan redup transparan di sekeliling kartu melayang; app asal tetap terlihat. */
+    private val scrim get() = if (isNight) Color.argb(165, 0, 0, 0) else Color.argb(115, 10, 15, 25)
 
     private fun rgb(r: Int, g: Int, b: Int): Int = Color.rgb(r, g, b)
 
@@ -325,9 +327,7 @@ class MainActivity : Activity() {
      */
     private fun showShareInput() {
         screen = SCREEN_SHARE_INPUT
-        val root = screenRoot(
-            backgroundColor = if (isNight) Color.BLACK else rgb(88, 94, 102)
-        )
+        val root = screenRoot(backgroundColor = scrim)
         val cardView = cardLayout(padding = 16, solid = true).apply {
             elevation = dp(8).toFloat()
         }
@@ -376,7 +376,7 @@ class MainActivity : Activity() {
         })
         refreshGrid()
 
-        addCenteredCard(root, cardView)
+        addCenteredCard(root, cardView, onOutsideTap = { finish() })
         setContentView(root)
     }
 
@@ -563,7 +563,7 @@ class MainActivity : Activity() {
         content.addView(listCard, topParams(8))
 
         content.addView(
-            bodyText("Versi 2.0", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 2.1", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 
@@ -848,7 +848,7 @@ class MainActivity : Activity() {
 
     private fun showConfirm() {
         screen = SCREEN_CONFIRM
-        val root = screenRoot()
+        val root = screenRoot(backgroundColor = if (shareMode) scrim else null)
         val scheme = TemplateEngine.schemeOf(pendingUrl)
         val cardView = cardLayout(padding = 16, solid = true).apply {
             elevation = dp(8).toFloat()
@@ -936,7 +936,7 @@ class MainActivity : Activity() {
 
     private fun showError() {
         screen = SCREEN_ERROR
-        val root = screenRoot()
+        val root = screenRoot(backgroundColor = if (shareMode) scrim else null)
         val cardView = cardLayout(padding = 16, solid = true).apply {
             elevation = dp(8).toFloat()
         }
@@ -1045,7 +1045,11 @@ class MainActivity : Activity() {
     }
 
     /** Kartu melayang pas di tengah layar, dengan margin samping ekstra. */
-    private fun addCenteredCard(root: LinearLayout, cardView: View) {
+    private fun addCenteredCard(
+        root: LinearLayout,
+        cardView: View,
+        onOutsideTap: (() -> Unit)? = null
+    ) {
         val content = column().apply {
             setPadding(dp(10), dp(12), dp(10), dp(12))
             layoutParams = LinearLayout.LayoutParams(
@@ -1053,14 +1057,27 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams.MATCH_PARENT
             )
         }
-        content.addView(View(this), LinearLayout.LayoutParams(
+        fun spacer(): View = View(this).apply {
+            if (onOutsideTap != null) {
+                isClickable = true
+                setOnClickListener {
+                    try {
+                        onOutsideTap()
+                    } catch (t: Throwable) {
+                        toast("Terjadi kesalahan: ${t.javaClass.simpleName}: ${t.message}")
+                    }
+                }
+            }
+        }
+        content.addView(spacer(), LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
+        cardView.isClickable = true
         content.addView(cardView, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ))
-        content.addView(View(this), LinearLayout.LayoutParams(
+        content.addView(spacer(), LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         root.addView(scrollOf(content), fillParams())
