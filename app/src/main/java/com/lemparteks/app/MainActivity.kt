@@ -2,7 +2,6 @@ package com.lemparteks.app
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -12,12 +11,14 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
+import android.view.WindowInsets
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
@@ -51,7 +52,12 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = ActionStore(this)
-        store.seedIfNeeded()
+        try {
+            store.seedIfNeeded()
+        } catch (e: Exception) {
+            // Dashboard tetap harus terbuka walau seed gagal.
+        }
+        registerBackCallback()
         inputText = savedInstanceState?.getString(KEY_TEXT)
             ?: intentText(intent)
             ?: ""
@@ -79,6 +85,21 @@ class MainActivity : Activity() {
         if (onSettingsPage) showDashboard() else super.onBackPressed()
     }
 
+    /**
+     * Android 13+ (targetSdk 35) tidak lagi memanggil onBackPressed.
+     * Tanpa callback ini, tombol Back di Pengaturan menutup aplikasi
+     * alih-alih kembali ke Dashboard.
+     */
+    private fun registerBackCallback() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT
+            ) {
+                if (onSettingsPage) showDashboard() else finish()
+            }
+        }
+    }
+
     private fun intentText(intent: Intent?): String? = when (intent?.action) {
         Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
         Intent.ACTION_PROCESS_TEXT ->
@@ -94,7 +115,7 @@ class MainActivity : Activity() {
 
         val header = horizontalRow()
         header.addView(titleText("Lempar Teks"), weightParams())
-        header.addView(squareButton("\u2699") { showSettings() }, fixedParams(48, 48))
+        header.addView(squareButton("\u2699") { showSettings() }, fixedParams(40, 40))
         root.addView(header)
 
         val input = EditText(this).apply {
@@ -104,14 +125,15 @@ class MainActivity : Activity() {
             setHintTextColor(muted)
             setTextColor(fg)
             typeface = Typeface.MONOSPACE
-            textSize = 18f
+            textSize = 16f
             gravity = Gravity.TOP or Gravity.START
             background = border(surface)
-            setPadding(dp(14), dp(14), dp(14), dp(14))
+            setPadding(dp(12), dp(12), dp(12), dp(12))
         }
+        // Tinggi tetap supaya ringkas, tidak memenuhi seluruh layar.
         root.addView(input, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
-        ).apply { topMargin = dp(14) })
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(150)
+        ).apply { topMargin = dp(10) })
 
         val tools = horizontalRow()
         val cleanBtn = plainButton("Bersihkan link") {
@@ -125,7 +147,7 @@ class MainActivity : Activity() {
         }
         tools.addView(cleanBtn, weightParams(rightMargin = 8))
         tools.addView(clearBtn, weightParams())
-        root.addView(tools, topParams(10))
+        root.addView(tools, topParams(8))
 
         val goBtn = primaryButton("GO \u2192") {
             if (inputText.isNotBlank()) showActionPicker()
@@ -140,7 +162,11 @@ class MainActivity : Activity() {
             refreshGo()
         })
         refreshGo()
-        root.addView(goBtn, topParams(14))
+        root.addView(goBtn, topParams(10))
+        root.addView(
+            bodyText("GO menampilkan pilihan Action untuk teks di atas.", muted, 12f),
+            topParams(8)
+        )
 
         setContentView(root)
     }
@@ -161,7 +187,7 @@ class MainActivity : Activity() {
 
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(14), dp(18), dp(6))
+            setPadding(dp(16), dp(10), dp(16), dp(4))
         }
         container.addView(bodyText("Untuk teks: ${inputText.trim()}", muted, 13f))
 
@@ -184,19 +210,24 @@ class MainActivity : Activity() {
                     text = "${action.icon}  ${action.name}\n$preview"
                     isAllCaps = false
                     typeface = Typeface.MONOSPACE
-                    textSize = 14f
+                    textSize = 13f
                     setTextColor(fg)
                     gravity = Gravity.START or Gravity.CENTER_VERTICAL
                     background = border(surface)
                     maxLines = 2
                     ellipsize = TextUtils.TruncateAt.END
-                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                    minimumHeight = dp(48)
+                    setPadding(dp(10), dp(8), dp(10), dp(8))
                     setOnClickListener {
-                        dialog.dismiss()
-                        openAction(action)
+                        try {
+                            dialog.dismiss()
+                            openAction(action)
+                        } catch (e: Exception) {
+                            toast("Gagal membuka: ${e.message}")
+                        }
                     }
                 }
-                listContainer.addView(row, topParams(8))
+                listContainer.addView(row, topParams(6))
             }
         }
 
@@ -262,10 +293,8 @@ class MainActivity : Activity() {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
             opening = false
-        } catch (e: ActivityNotFoundException) {
-            opening = false
-            launchFallback(url, fallbackUrl)
-        } catch (e: SecurityException) {
+        } catch (e: Exception) {
+            // ActivityNotFound, Security, Uri rusak, dll: jangan force close.
             opening = false
             launchFallback(url, fallbackUrl)
         }
@@ -303,15 +332,15 @@ class MainActivity : Activity() {
         val root = verticalRoot()
 
         val header = horizontalRow()
-        header.addView(squareButton("\u2190") { showDashboard() }, fixedParams(48, 48))
+        header.addView(squareButton("\u2190") { showDashboard() }, fixedParams(40, 40))
         val title = titleText("Pengaturan").apply { gravity = Gravity.CENTER }
         header.addView(title, weightParams())
-        header.addView(View(this), fixedParams(48, 48))
+        header.addView(View(this), fixedParams(40, 40))
         root.addView(header)
 
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(8), 0, dp(16))
+            setPadding(0, dp(4), 0, dp(10))
         }
 
         content.addView(sectionLabel("Custom Action"))
@@ -321,11 +350,11 @@ class MainActivity : Activity() {
         }
         actions.forEachIndexed { index, action ->
             val row = horizontalRow()
-            row.setPadding(0, dp(10), 0, dp(10))
-            row.addView(bodyText(action.icon, fg, 20f), fixedParams(44, 44))
+            row.setPadding(0, dp(6), 0, dp(6))
+            row.addView(bodyText(action.icon, fg, 18f), fixedParams(36, 36))
             val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            texts.addView(bodyText(action.name, fg, 16f))
-            texts.addView(bodyText(action.template, muted, 12f).apply {
+            texts.addView(bodyText(action.name, fg, 15f))
+            texts.addView(bodyText(action.template, muted, 11f).apply {
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             })
@@ -344,13 +373,13 @@ class MainActivity : Activity() {
             content.addView(divider())
         }
 
-        content.addView(plainButton("+ Tambah Action") { showEditDialog(null) }, topParams(14))
+        content.addView(plainButton("+ Tambah Action") { showEditDialog(null) }, topParams(10))
 
         content.addView(sectionLabel("Umum"))
         val restoreRow = horizontalRow()
         val restoreTexts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        restoreTexts.addView(bodyText("Pulihkan Action bawaan", fg, 15f))
-        restoreTexts.addView(bodyText("Menambah kembali Google jika terhapus", muted, 12f))
+        restoreTexts.addView(bodyText("Pulihkan Action bawaan", fg, 14f))
+        restoreTexts.addView(bodyText("Menambah kembali Google jika terhapus", muted, 11f))
         restoreRow.addView(restoreTexts, weightParams(rightMargin = 6))
         restoreRow.addView(smallButton("Pulihkan") {
             toast(
@@ -361,9 +390,9 @@ class MainActivity : Activity() {
         })
         content.addView(restoreRow)
         content.addView(divider())
-        content.addView(bodyText("Tema: mengikuti tema sistem", fg, 15f), topParams(12))
+        content.addView(bodyText("Tema: mengikuti tema sistem", fg, 14f), topParams(10))
         content.addView(
-            bodyText("Tentang: Lempar Teks 1.0, lokal, tanpa akun.", muted, 13f),
+            bodyText("Tentang: Lempar Teks 1.1, lokal, tanpa akun.", muted, 12f),
             topParams(8)
         )
 
@@ -379,7 +408,7 @@ class MainActivity : Activity() {
     private fun showEditDialog(existing: CustomAction?) {
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(10), dp(20), dp(6))
+            setPadding(dp(16), dp(6), dp(16), dp(4))
         }
 
         container.addView(sectionLabel("Nama Action"))
@@ -432,7 +461,7 @@ class MainActivity : Activity() {
         container.addView(sectionLabel("Preview"))
         val preview = bodyText("", fg, 13f).apply {
             background = border(surface)
-            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setPadding(dp(8), dp(8), dp(8), dp(8))
         }
         fun refreshPreview() {
             val sample = inputText.ifBlank { "contoh teks" }
@@ -459,7 +488,7 @@ class MainActivity : Activity() {
                     launch(url, fallback.ifBlank { null })
                 }
             }
-        }, topParams(12))
+        }, topParams(10))
 
         val builder = AlertDialog.Builder(this)
             .setTitle(if (existing == null) "Tambah Action" else "Edit Action")
@@ -470,6 +499,7 @@ class MainActivity : Activity() {
         val dialog = builder.create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+              try {
                 val name = nameField.text.toString().trim()
                 val icon = iconField.text.toString().trim().ifBlank { "\uD83D\uDD0E" }
                 val template = templateField.text.toString().trim()
@@ -497,6 +527,9 @@ class MainActivity : Activity() {
                 }
                 dialog.dismiss()
                 showSettings()
+              } catch (e: Exception) {
+                toast("Gagal menyimpan: ${e.message}")
+              }
             }
             if (existing != null) {
                 dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
@@ -530,7 +563,32 @@ class MainActivity : Activity() {
     private fun verticalRoot(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setBackgroundColor(bg)
-        setPadding(dp(18), dp(18), dp(18), dp(18))
+        setPadding(dp(14), dp(10), dp(14), dp(10))
+        // targetSdk 35 memaksa edge-to-edge: tanpa insets, header tertutup
+        // status bar dan tombol GO tertutup navigation bar (screenshot user).
+        setOnApplyWindowInsetsListener { view, insets ->
+            val left: Int
+            val top: Int
+            val right: Int
+            val bottom: Int
+            if (Build.VERSION.SDK_INT >= 30) {
+                val bars = insets.getInsets(WindowInsets.Type.systemBars())
+                val ime = insets.getInsets(WindowInsets.Type.ime())
+                left = bars.left; top = bars.top; right = bars.right
+                bottom = maxOf(bars.bottom, ime.bottom)
+            } else {
+                @Suppress("DEPRECATION")
+                left = insets.systemWindowInsetLeft
+                @Suppress("DEPRECATION")
+                top = insets.systemWindowInsetTop
+                @Suppress("DEPRECATION")
+                right = insets.systemWindowInsetRight
+                @Suppress("DEPRECATION")
+                bottom = insets.systemWindowInsetBottom
+            }
+            view.setPadding(dp(14) + left, dp(10) + top, dp(14) + right, dp(10) + bottom)
+            insets
+        }
     }
 
     private fun horizontalRow(): LinearLayout = LinearLayout(this).apply {
@@ -540,7 +598,7 @@ class MainActivity : Activity() {
 
     private fun titleText(text: String): TextView = TextView(this).apply {
         this.text = text
-        textSize = 21f
+        textSize = 18f
         setTextColor(fg)
         setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
     }
@@ -556,7 +614,7 @@ class MainActivity : Activity() {
     private fun sectionLabel(text: String): TextView =
         bodyText(text.uppercase(), muted, 12f).apply {
             setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
-            setPadding(0, dp(16), 0, dp(6))
+            setPadding(0, dp(12), 0, dp(4))
         }
 
     private fun divider(): View = View(this).apply {
@@ -571,20 +629,32 @@ class MainActivity : Activity() {
             text = label
             isAllCaps = false
             typeface = Typeface.MONOSPACE
-            textSize = 15f
-            setOnClickListener { onClick() }
+            textSize = 14f
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = 0
+            minimumHeight = dp(40)
+            setOnClickListener {
+                try {
+                    onClick()
+                } catch (e: Exception) {
+                    // Error apa pun jadi pesan, bukan force close.
+                    toast("Terjadi kesalahan: ${e.message}")
+                }
+            }
         }
 
     private fun plainButton(label: String, onClick: () -> Unit): Button =
         baseButton(label, onClick).apply {
             setTextColor(fg)
             background = border(surface)
-            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setPadding(dp(10), dp(6), dp(10), dp(6))
         }
 
     private fun primaryButton(label: String, onClick: () -> Unit): Button =
         baseButton(label, onClick).apply {
-            textSize = 18f
+            textSize = 17f
+            minimumHeight = dp(52)
             setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
             setTextColor(bg)
             background = GradientDrawable().apply {
@@ -592,12 +662,12 @@ class MainActivity : Activity() {
                 cornerRadius = 0f
                 setColor(fg)
             }
-            setPadding(dp(12), dp(16), dp(12), dp(16))
+            setPadding(dp(10), dp(8), dp(10), dp(8))
         }
 
     private fun squareButton(label: String, onClick: () -> Unit): Button =
         baseButton(label, onClick).apply {
-            textSize = 20f
+            textSize = 18f
             setTextColor(fg)
             background = border(surface)
             setPadding(0, 0, 0, 0)
@@ -605,12 +675,11 @@ class MainActivity : Activity() {
 
     private fun smallButton(label: String, onClick: () -> Unit): Button =
         baseButton(label, onClick).apply {
-            textSize = 14f
+            textSize = 13f
             setTextColor(fg)
             background = border(surface)
-            minWidth = 0
-            minimumWidth = 0
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+            minimumHeight = dp(36)
+            setPadding(dp(8), dp(4), dp(8), dp(4))
         }
 
     private fun field(hintText: String): EditText = EditText(this).apply {
@@ -620,8 +689,9 @@ class MainActivity : Activity() {
         typeface = Typeface.MONOSPACE
         textSize = 14f
         isSingleLine = true
+        minimumHeight = dp(44)
         background = border(surface)
-        setPadding(dp(12), dp(12), dp(12), dp(12))
+        setPadding(dp(10), dp(8), dp(10), dp(8))
     }
 
     private fun weightParams(rightMargin: Int = 0): LinearLayout.LayoutParams =
