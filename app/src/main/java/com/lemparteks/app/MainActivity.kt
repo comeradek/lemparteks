@@ -55,9 +55,11 @@ class MainActivity : Activity() {
 
     /**
      * True jika dibuka lewat share / seleksi teks dari aplikasi lain.
-     * Dalam mode ini aplikasi TIDAK masuk ke Dashboard: langsung tampil
-     * daftar aksi "Buka Dengan", dan Batal/Back/selesai membuka tujuan
-     * akan menutup aplikasi kembali ke aplikasi asal.
+     * Alurnya: kartu input teks dulu (teks share terisi, bisa diedit /
+     * dibersihkan), tekan GO, baru daftar aksi "Buka Dengan".
+     * Tidak masuk Dashboard, dan tidak langsung ke daftar.
+     * Batal di kartu input / selesai membuka tujuan menutup aplikasi
+     * kembali ke aplikasi asal; Back dari daftar kembali ke kartu input.
      */
     private var shareMode: Boolean = false
     private var opening: Boolean = false
@@ -108,8 +110,8 @@ class MainActivity : Activity() {
             ?: (shared != null && shared.isNotBlank())
         screen = savedInstanceState?.getInt(
             KEY_SCREEN,
-            if (shareMode) SCREEN_PICKER else SCREEN_DASHBOARD
-        ) ?: if (shareMode) SCREEN_PICKER else SCREEN_DASHBOARD
+            if (shareMode) SCREEN_SHARE_INPUT else SCREEN_DASHBOARD
+        ) ?: if (shareMode) SCREEN_SHARE_INPUT else SCREEN_DASHBOARD
         editingId = savedInstanceState?.getLong(KEY_EDITING, -1L) ?: -1L
         registerBackCallback()
         render()
@@ -127,7 +129,7 @@ class MainActivity : Activity() {
         intentText(intent)?.let {
             inputText = it
             shareMode = it.isNotBlank()
-            screen = if (shareMode) SCREEN_PICKER else SCREEN_DASHBOARD
+            screen = if (shareMode) SCREEN_SHARE_INPUT else SCREEN_DASHBOARD
             render()
         }
     }
@@ -160,10 +162,13 @@ class MainActivity : Activity() {
     private fun goBack(): Boolean = when (screen) {
         SCREEN_SETTINGS -> { screen = SCREEN_DASHBOARD; render(); true }
         SCREEN_EDIT -> { clearDraft(); screen = SCREEN_SETTINGS; render(); true }
-        // Dari share: Back menutup aplikasi, kembali ke aplikasi asal.
-        SCREEN_PICKER -> if (shareMode) false else {
-            screen = SCREEN_DASHBOARD; render(); true
+        // Back dari daftar: kembali ke kartu input (mode share) / Dashboard.
+        SCREEN_PICKER -> {
+            screen = if (shareMode) SCREEN_SHARE_INPUT else SCREEN_DASHBOARD
+            render(); true
         }
+        // Back dari kartu input share: tutup, kembali ke aplikasi asal.
+        SCREEN_SHARE_INPUT -> false
         SCREEN_CONFIRM -> { screen = pendingReturn; render(); true }
         SCREEN_ERROR -> { screen = errorReturn; render(); true }
         else -> false
@@ -175,6 +180,7 @@ class MainActivity : Activity() {
                 SCREEN_SETTINGS -> showSettings()
                 SCREEN_EDIT -> showEdit()
                 SCREEN_PICKER -> showPicker()
+                SCREEN_SHARE_INPUT -> showShareInput()
                 SCREEN_CONFIRM -> showConfirm()
                 SCREEN_ERROR -> showError()
                 else -> showDashboard()
@@ -318,6 +324,83 @@ class MainActivity : Activity() {
         }, weightParams())
         cardView.addView(buttons, topParams(10))
         return cardView
+    }
+
+    // ================= Kartu input dari share =================
+
+    /**
+     * Langkah pertama saat share dari aplikasi lain: periksa/edit teks dulu
+     * di kartu melayang, baru GO menuju daftar aksi. Bukan Dashboard penuh,
+     * bukan langsung daftar.
+     */
+    private fun showShareInput() {
+        screen = SCREEN_SHARE_INPUT
+        val root = screenRoot(
+            backgroundColor = if (isNight) Color.BLACK else rgb(88, 94, 102)
+        )
+        val content = column()
+        val cardView = cardLayout(padding = 20).apply {
+            elevation = dp(8).toFloat()
+        }
+        cardView.addView(titleText("Lempar Teks", 20f))
+        cardView.addView(
+            bodyText("Periksa teksnya dulu, lalu lempar.", muted, 13f),
+            topParams(4)
+        )
+
+        val input = EditText(this).apply {
+            setText(inputText)
+            setSelection(text.length)
+            hint = "Teks yang akan dilempar..."
+            setHintTextColor(muted)
+            setTextColor(fg)
+            textSize = 15f
+            gravity = Gravity.TOP or Gravity.START
+            background = rounded(tile, 12)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            minLines = 3
+            maxLines = 6
+        }
+        cardView.addView(input, topParams(14))
+
+        val tools = row()
+        tools.addView(secondaryButton("Bersihkan link") {
+            inputText = TemplateEngine.cleanLinks(input.text.toString())
+            input.setText(inputText)
+            input.setSelection(input.text.length)
+        }.apply { minimumHeight = dp(44); textSize = 14f },
+            weightParams(rightMargin = 10))
+        tools.addView(secondaryButton("Hapus teks") {
+            inputText = ""
+            input.setText("")
+        }.apply { minimumHeight = dp(44); textSize = 14f }, weightParams())
+        cardView.addView(tools, topParams(10))
+
+        val goBtn = primaryButton("GO  \u2192") {
+            if (inputText.isNotBlank()) {
+                screen = SCREEN_PICKER
+                render()
+            }
+        }
+        fun refreshGo() {
+            val enabled = inputText.isNotBlank()
+            goBtn.isEnabled = enabled
+            goBtn.alpha = if (enabled) 1f else 0.45f
+        }
+        input.addTextChangedListener(simpleWatcher {
+            inputText = it
+            refreshGo()
+        })
+        refreshGo()
+        cardView.addView(goBtn, topParams(12))
+
+        val footer = row().apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
+        footer.addView(textButton("BATAL") { finish() })
+        cardView.addView(footer, topParams(4))
+
+        content.addView(cardView, topParams(36))
+        root.addView(scrollOf(content), fillParams())
+        setContentView(root)
     }
 
     // ================= Buka Dengan (picker) =================
@@ -563,7 +646,7 @@ class MainActivity : Activity() {
         content.addView(listCard, topParams(8))
 
         content.addView(
-            bodyText("Tema mengikuti sistem. Lempar Teks 1.4, lokal, tanpa akun.", muted, 12f)
+            bodyText("Tema mengikuti sistem. Lempar Teks 1.5, lokal, tanpa akun.", muted, 12f)
                 .apply { gravity = Gravity.CENTER },
             topParams(16)
         )
@@ -1176,6 +1259,7 @@ class MainActivity : Activity() {
         private const val SCREEN_PICKER = 3
         private const val SCREEN_CONFIRM = 4
         private const val SCREEN_ERROR = 5
+        private const val SCREEN_SHARE_INPUT = 6
 
         private const val KEY_TEXT = "input_text"
         private const val KEY_SCREEN = "screen"
