@@ -22,7 +22,7 @@ Prinsip inti:
 ## 2. Alur Utama
 
 1. User membuka Lempar Teks dari launcher, Android Sharesheet, atau menu seleksi teks.
-2. Jika dibuka dari Sharesheet/seleksi teks, aplikasi TIDAK masuk ke Dashboard dan TIDAK langsung ke daftar Action: muncul kartu input melayang berisi teks yang dibagikan untuk diperiksa/diedit/dibersihkan dulu, tekan GO, baru muncul daftar Action "Buka Dengan". Batal di kartu input menutup aplikasi kembali ke aplikasi asal; Back dari daftar kembali ke kartu input; selesai membuka tujuan menutup aplikasi.
+2. Jika dibuka dari Sharesheet/seleksi teks, aplikasi TIDAK masuk ke Dashboard dan TIDAK langsung ke daftar Action: muncul kartu input melayang yang default-nya kosong untuk mengetik teks dulu; link dari share hanya dipakai jika tombol "Gunakan Link" ditekan, tekan GO, baru muncul daftar Action "Buka Dengan". Batal di kartu input menutup aplikasi kembali ke aplikasi asal; Back dari daftar kembali ke kartu input; selesai membuka tujuan menutup aplikasi.
 3. User mengetik, menempel, atau mengedit teks.
 4. User menekan tombol GO.
 5. Muncul dialog pemilihan Action di atas halaman input. Daftar Action tidak ditampilkan sebelum GO ditekan.
@@ -33,8 +33,8 @@ Prinsip inti:
 ## 3. Titik Masuk (Entry Points)
 
 - **Launcher** (`ACTION_MAIN`): halaman input kosong.
-- **Sharesheet** (`ACTION_SEND`, `text/plain`): tampilkan kartu input melayang berisi `EXTRA_TEXT` apa adanya untuk diperiksa/diedit dulu, lalu GO menuju daftar Action. Jangan memotong atau menebak isi teks, jangan masuk ke Dashboard, dan jangan langsung ke daftar.
-- **Seleksi teks** (`ACTION_PROCESS_TEXT`, `text/plain`): tampilkan kartu input melayang berisi teks yang diseleksi untuk diperiksa dulu, lalu GO menuju daftar Action.
+- **Sharesheet** (`ACTION_SEND`, `text/plain`): tampilkan kartu input melayang yang default-nya kosong; `EXTRA_TEXT` disimpan dan hanya dimasukkan jika tombol "Gunakan Link" ditekan, lalu GO menuju daftar Action. Jangan memotong atau menebak isi teks, jangan masuk ke Dashboard, dan jangan langsung ke daftar.
+- **Seleksi teks** (`ACTION_PROCESS_TEXT`, `text/plain`): tampilkan kartu input melayang yang default-nya kosong; teks seleksi hanya dimasukkan jika tombol "Gunakan Link" ditekan, lalu GO menuju daftar Action.
 
 Catatan: share dari aplikasi seperti Instagram sering hanya mengirim URL, bukan caption. Lempar Teks tidak menjanjikan judul atau nama produk terisi otomatis dari link saja.
 

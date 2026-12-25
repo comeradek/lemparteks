@@ -62,6 +62,9 @@ class MainActivity : Activity() {
      * kembali ke aplikasi asal; Back dari daftar kembali ke kartu input.
      */
     private var shareMode: Boolean = false
+
+    /** Teks/link asli dari share. Input mulai kosong; tombol Gunakan Link mengisinya. */
+    private var sharedOriginalText: String = ""
     private var opening: Boolean = false
 
     // Draft form edit, supaya tidak hilang saat pindah ke layar konfirmasi.
@@ -105,9 +108,14 @@ class MainActivity : Activity() {
             // Dashboard tetap harus terbuka walau seed gagal.
         }
         val shared = intentText(intent)
-        inputText = savedInstanceState?.getString(KEY_TEXT) ?: shared ?: ""
         shareMode = savedInstanceState?.getBoolean(KEY_SHARE_MODE)
             ?: (shared != null && shared.isNotBlank())
+        sharedOriginalText = savedInstanceState?.getString(KEY_SHARED_ORIGINAL)
+            ?: shared ?: ""
+        // Default kosong: user mengetik teksnya sendiri dulu.
+        // Link share hanya dipakai jika tombol Gunakan Link ditekan.
+        inputText = savedInstanceState?.getString(KEY_TEXT)
+            ?: if (shareMode) "" else shared ?: ""
         screen = savedInstanceState?.getInt(
             KEY_SCREEN,
             if (shareMode) SCREEN_SHARE_INPUT else SCREEN_DASHBOARD
@@ -127,7 +135,8 @@ class MainActivity : Activity() {
             return
         }
         intentText(intent)?.let {
-            inputText = it
+            sharedOriginalText = it
+            inputText = ""
             shareMode = it.isNotBlank()
             screen = if (shareMode) SCREEN_SHARE_INPUT else SCREEN_DASHBOARD
             render()
@@ -140,6 +149,7 @@ class MainActivity : Activity() {
         outState.putInt(KEY_SCREEN, screen)
         outState.putLong(KEY_EDITING, editingId)
         outState.putBoolean(KEY_SHARE_MODE, shareMode)
+        outState.putString(KEY_SHARED_ORIGINAL, sharedOriginalText)
     }
 
     @Deprecated("Deprecated in Java")
@@ -261,12 +271,12 @@ class MainActivity : Activity() {
         content.addView(inputCard, topParams(16))
 
         val tools = row()
-        tools.addView(secondaryButton("Bersihkan link") {
+        tools.addView(secondaryButton("Bersihkan Link") {
             inputText = TemplateEngine.cleanLinks(input.text.toString())
             input.setText(inputText)
             input.setSelection(input.text.length)
         }, weightParams(rightMargin = 10))
-        tools.addView(secondaryButton("Hapus teks") {
+        tools.addView(secondaryButton("Hapus Teks") {
             inputText = ""
             input.setText("")
         }, weightParams())
@@ -338,43 +348,44 @@ class MainActivity : Activity() {
         val root = screenRoot(
             backgroundColor = if (isNight) Color.BLACK else rgb(88, 94, 102)
         )
-        val content = column()
-        val cardView = cardLayout(padding = 20).apply {
+        val cardView = cardLayout(padding = 16).apply {
             elevation = dp(8).toFloat()
         }
-        cardView.addView(titleText("Lempar Teks", 20f))
+        cardView.addView(titleText("Lempar Teks", 19f))
         cardView.addView(
-            bodyText("Periksa teksnya dulu, lalu lempar.", muted, 13f),
-            topParams(4)
+            bodyText("Ketik teksnya dulu, lalu lempar.", muted, 12f),
+            topParams(3)
         )
 
         val input = EditText(this).apply {
             setText(inputText)
             setSelection(text.length)
-            hint = "Teks yang akan dilempar..."
+            hint = "Ketik teks yang akan dilempar..."
             setHintTextColor(muted)
             setTextColor(fg)
             textSize = 15f
             gravity = Gravity.TOP or Gravity.START
             background = rounded(tile, 12)
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            minLines = 3
-            maxLines = 6
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            minLines = 2
+            maxLines = 5
         }
-        cardView.addView(input, topParams(14))
+        cardView.addView(input, topParams(10))
 
         val tools = row()
-        tools.addView(secondaryButton("Bersihkan link") {
-            inputText = TemplateEngine.cleanLinks(input.text.toString())
+        tools.addView(secondaryButton("Gunakan Link") {
+            // Isi input dengan link dari teks share, jika user memang ingin linknya.
+            inputText = TemplateEngine.extractFirstUrl(sharedOriginalText)
+                ?: sharedOriginalText
             input.setText(inputText)
             input.setSelection(input.text.length)
-        }.apply { minimumHeight = dp(44); textSize = 14f },
-            weightParams(rightMargin = 10))
-        tools.addView(secondaryButton("Hapus teks") {
+        }.apply { minimumHeight = dp(42); textSize = 14f },
+            weightParams(rightMargin = 8))
+        tools.addView(secondaryButton("Hapus Teks") {
             inputText = ""
             input.setText("")
-        }.apply { minimumHeight = dp(44); textSize = 14f }, weightParams())
-        cardView.addView(tools, topParams(10))
+        }.apply { minimumHeight = dp(42); textSize = 14f }, weightParams())
+        cardView.addView(tools, topParams(8))
 
         val goBtn = primaryButton("GO  \u2192") {
             if (inputText.isNotBlank()) {
@@ -392,14 +403,14 @@ class MainActivity : Activity() {
             refreshGo()
         })
         refreshGo()
-        cardView.addView(goBtn, topParams(12))
+        goBtn.minimumHeight = dp(48)
+        cardView.addView(goBtn, topParams(10))
 
         val footer = row().apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
-        footer.addView(textButton("BATAL") { finish() })
-        cardView.addView(footer, topParams(4))
+        footer.addView(textButton("Batal") { finish() })
+        cardView.addView(footer, topParams(2))
 
-        content.addView(cardView, topParams(36))
-        root.addView(scrollOf(content), fillParams())
+        addCenteredCard(root, cardView)
         setContentView(root)
     }
 
@@ -411,13 +422,12 @@ class MainActivity : Activity() {
         val root = screenRoot(
             backgroundColor = if (isNight) Color.BLACK else rgb(88, 94, 102)
         )
-        val content = column()
         val actions = store.list().filter { it.enabled }
 
-        val cardView = cardLayout(padding = 20).apply {
+        val cardView = cardLayout(padding = 16).apply {
             elevation = dp(8).toFloat()
         }
-        cardView.addView(titleText("Buka Dengan", 20f))
+        cardView.addView(titleText("Buka Dengan", 19f))
         cardView.addView(
             bodyText(inputText.trim(), muted, 13f).apply {
                 maxLines = 2
@@ -464,15 +474,14 @@ class MainActivity : Activity() {
         }
 
         val footer = row().apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
-        footer.addView(textButton("BATAL") {
+        footer.addView(textButton("Batal") {
             if (shareMode) finish() else {
                 screen = SCREEN_DASHBOARD; render()
             }
         })
-        cardView.addView(footer, topParams(8))
+        cardView.addView(footer, topParams(4))
 
-        content.addView(cardView, topParams(36))
-        root.addView(scrollOf(content), fillParams())
+        addCenteredCard(root, cardView)
         setContentView(root)
     }
 
@@ -576,7 +585,7 @@ class MainActivity : Activity() {
         content.addView(header)
 
         // --- Konfigurasi Default ---
-        content.addView(sectionLabel("\u2304  KONFIGURASI DEFAULT"), topParams(20))
+        content.addView(sectionLabel("\u2304  Konfigurasi Default"), topParams(20))
         val actions = store.list()
         val defaultAction = actions.firstOrNull { it.isDefault }
         val defaultCard = cardLayout()
@@ -627,7 +636,7 @@ class MainActivity : Activity() {
         content.addView(defaultCard, topParams(8))
 
         // --- Open in Actions ---
-        content.addView(sectionLabel("\u2304  OPEN IN ACTIONS"), topParams(20))
+        content.addView(sectionLabel("\u2304  Open in Actions"), topParams(20))
         val listCard = cardLayout()
         listCard.addView(bodyText("Aksi aktif muncul saat menekan GO.", muted, 13f))
         if (actions.isEmpty()) {
@@ -646,7 +655,7 @@ class MainActivity : Activity() {
         content.addView(listCard, topParams(8))
 
         content.addView(
-            bodyText("Tema mengikuti sistem. Lempar Teks 1.5, lokal, tanpa akun.", muted, 12f)
+            bodyText("Tema mengikuti sistem. Lempar Teks 1.6, lokal, tanpa akun.", muted, 12f)
                 .apply { gravity = Gravity.CENTER },
             topParams(16)
         )
@@ -684,7 +693,7 @@ class MainActivity : Activity() {
         content.addView(header)
 
         // --- Nama ---
-        content.addView(sectionLabel("NAMA"), topParams(18))
+        content.addView(sectionLabel("Nama"), topParams(18))
         val nameCard = cardLayout()
         val nameRow = row()
         var selectedIcon = draftIcon ?: existing?.icon ?: "\uD83D\uDD17"
@@ -731,7 +740,7 @@ class MainActivity : Activity() {
         content.addView(nameCard, topParams(8))
 
         // --- Template URL ---
-        content.addView(sectionLabel("TEMPLATE URL"), topParams(18))
+        content.addView(sectionLabel("Template URL"), topParams(18))
         val templateCard = cardLayout()
         val templateField = EditText(this).apply {
             hint = "mis. https://www.youtube.com/results?search_query={encoded}"
@@ -759,7 +768,7 @@ class MainActivity : Activity() {
         val preview = bodyText("", muted, 12f)
         fun refreshPreview() {
             val sample = inputText.ifBlank { "contoh teks" }
-            preview.text = "Preview: " +
+            preview.text = "Pratinjau: " +
                 TemplateEngine.fill(templateField.text.toString(), sample)
         }
         templateField.addTextChangedListener(simpleWatcher { refreshPreview() })
@@ -768,7 +777,7 @@ class MainActivity : Activity() {
         content.addView(templateCard, topParams(8))
 
         // --- Placeholder chips ---
-        content.addView(sectionLabel("PLACEHOLDER (KETUK UNTUK MENYISIPKAN)"), topParams(18))
+        content.addView(sectionLabel("Placeholder (Ketuk untuk Menyisipkan)"), topParams(18))
         val chipCard = cardLayout()
         val chipGrid = GridLayout(this).apply { columnCount = 2 }
         for ((token, label) in PLACEHOLDER_LABELS) {
@@ -803,7 +812,7 @@ class MainActivity : Activity() {
         content.addView(chipCard, topParams(8))
 
         // --- Fallback ---
-        content.addView(sectionLabel("FALLBACK URL (OPSIONAL)"), topParams(18))
+        content.addView(sectionLabel("Fallback URL (Opsional)"), topParams(18))
         val fallbackCard = cardLayout()
         val fallbackField = plainField("https://... jika aplikasi tujuan tidak ada").apply {
             setText(draftFallback ?: existing?.fallbackUrl ?: "")
@@ -930,10 +939,11 @@ class MainActivity : Activity() {
     private fun showConfirm() {
         screen = SCREEN_CONFIRM
         val root = screenRoot()
-        val content = column()
         val scheme = TemplateEngine.schemeOf(pendingUrl)
-        val cardView = cardLayout(padding = 20)
-        cardView.addView(titleText("Buka deep link?", 19f))
+        val cardView = cardLayout(padding = 16).apply {
+            elevation = dp(8).toFloat()
+        }
+        cardView.addView(titleText("Buka Deep Link?", 19f))
         cardView.addView(
             bodyText("Aksi ini akan membuka $scheme:// . Lanjut?", fg, 14f),
             topParams(8)
@@ -959,8 +969,7 @@ class MainActivity : Activity() {
         cardView.addView(secondaryButton("Batal") {
             screen = pendingReturn; render()
         }, topParams(10))
-        content.addView(cardView, topParams(12))
-        root.addView(scrollOf(content), fillParams())
+        addCenteredCard(root, cardView)
         setContentView(root)
     }
 
@@ -1018,9 +1027,10 @@ class MainActivity : Activity() {
     private fun showError() {
         screen = SCREEN_ERROR
         val root = screenRoot()
-        val content = column()
-        val cardView = cardLayout(padding = 20)
-        cardView.addView(titleText("Gagal membuka", 19f))
+        val cardView = cardLayout(padding = 16).apply {
+            elevation = dp(8).toFloat()
+        }
+        cardView.addView(titleText("Gagal Membuka", 19f))
         cardView.addView(bodyText(errorMessage, fg, 14f), topParams(8))
         cardView.addView(bodyText(errorUrl, muted, 12f), topParams(6))
         cardView.addView(primaryButton("Salin URL") {
@@ -1030,8 +1040,7 @@ class MainActivity : Activity() {
         cardView.addView(secondaryButton("Kembali") {
             screen = errorReturn; render()
         }, topParams(10))
-        content.addView(cardView, topParams(12))
-        root.addView(scrollOf(content), fillParams())
+        addCenteredCard(root, cardView)
         setContentView(root)
     }
 
@@ -1088,8 +1097,30 @@ class MainActivity : Activity() {
     }
 
     private fun scrollOf(content: View): ScrollView = ScrollView(this).apply {
-        isFillViewport = false
+        isFillViewport = true
         addView(content)
+    }
+
+    /** Kartu melayang pas di tengah layar, dengan margin samping ekstra. */
+    private fun addCenteredCard(root: LinearLayout, cardView: View) {
+        val content = column().apply {
+            setPadding(dp(10), dp(12), dp(10), dp(12))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        content.addView(View(this), LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        content.addView(cardView, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+        content.addView(View(this), LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        root.addView(scrollOf(content), fillParams())
     }
 
     private fun cardLayout(padding: Int = 16): LinearLayout = column().apply {
@@ -1265,6 +1296,7 @@ class MainActivity : Activity() {
         private const val KEY_SCREEN = "screen"
         private const val KEY_EDITING = "editing_id"
         private const val KEY_SHARE_MODE = "share_mode"
+        private const val KEY_SHARED_ORIGINAL = "shared_original"
         private const val PREFS = "lemparteks_prefs"
         private const val KEY_CRASH = "crash_log"
 
@@ -1277,12 +1309,12 @@ class MainActivity : Activity() {
         )
 
         private val PLACEHOLDER_LABELS = listOf(
-            "{encoded}" to "teks ter-encode",
-            "{query}" to "kueri lengkap",
-            "{slug}" to "slug-url",
-            "{lowercase}" to "huruf kecil",
-            "{uppercase}" to "huruf besar",
-            "{firstword}" to "kata pertama"
+            "{encoded}" to "Teks ter-encode",
+            "{query}" to "Kueri lengkap",
+            "{slug}" to "Slug URL",
+            "{lowercase}" to "Huruf kecil",
+            "{uppercase}" to "Huruf besar",
+            "{firstword}" to "Kata pertama"
         )
     }
 }

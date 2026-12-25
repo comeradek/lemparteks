@@ -108,4 +108,19 @@ class TemplateEngineTest {
             TemplateEngine.cleanLinks("https://tokopedia.com/x Nama   Produk")
         )
     }
+
+    @Test
+    fun extractFirstUrlFindsLink() {
+        assertEquals(
+            "https://www.facebook.com/share/p/abc/",
+            TemplateEngine.extractFirstUrl(
+                "Lihat ini https://www.facebook.com/share/p/abc/ bagus"
+            )
+        )
+        assertEquals(
+            "http://contoh.com/x",
+            TemplateEngine.extractFirstUrl("http://contoh.com/x")
+        )
+        assertNull(TemplateEngine.extractFirstUrl("tidak ada link di sini"))
+    }
 }

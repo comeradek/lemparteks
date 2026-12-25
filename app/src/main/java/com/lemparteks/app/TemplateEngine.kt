@@ -257,6 +257,21 @@ object TemplateEngine {
         return result.toString().trim()
     }
 
+    /** URL pertama di dalam teks, atau null jika tidak ada. */
+    fun extractFirstUrl(text: String): String? {
+        var i = 0
+        while (i < text.length) {
+            val prefix = urlPrefixLength(text, i)
+            if (prefix > 0) {
+                var j = i + prefix
+                while (j < text.length && !text[j].isWhitespace()) j++
+                return text.substring(i, j)
+            }
+            i++
+        }
+        return null
+    }
+
     /** Panjang awalan "http://" / "https://" di posisi i, atau 0 jika bukan URL. */
     private fun urlPrefixLength(text: String, i: Int): Int {
         val rest = text.substring(i, minOf(text.length, i + 8)).lowercase(Locale.ROOT)
