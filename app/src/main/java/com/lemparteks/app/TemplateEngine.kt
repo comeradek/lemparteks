@@ -141,7 +141,14 @@ object TemplateEngine {
             if (c == '/' || c == '?' || c == '#' || c == '{') { end = i; break }
         }
         val host = rest.substring(0, end)
-        return if (host.isEmpty()) "$scheme://" else "$scheme://$host/"
+        // http/https: halaman utama adalah domainnya.
+        // Skema aplikasi: segmen pertama adalah jalur, bukan host,
+        // jadi halaman utamanya cukup skemanya saja.
+        return if (scheme == "http" || scheme == "https") {
+            if (host.isEmpty()) null else "$scheme://$host/"
+        } else {
+            "$scheme://"
+        }
     }
 
     /** Ganti semua placeholder dengan nilai dari teks input. */
