@@ -251,3 +251,9 @@ tombol Gunakan Judul/Gunakan Link/Hapus (Gunakan Judul disembunyikan
 jika tidak ada judul); header kartu share abu-abu menggantikan biru;
 latar kartu share glass tembus pandang; Quicklaunch ke app yang tidak
 mendukung menerima teks membuka app biasa dan mengabaikan teks.
+
+Pembaruan v2.7 (disepakati 2026-12-26): header besar biru ikon app
+#01337B dengan lingkaran dekorasi, input/daftar bertumpuk menimpa
+header, gear/kembali lingkaran tonal, navigasi bawah dibuang;
+Quicklaunch murni membuka app dan membuang teks; tile solid tidak
+transparan; kartu share menyusut mengikuti isi; UI diperhalus.

@@ -23,6 +23,7 @@ import android.view.WindowInsets
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -94,12 +95,12 @@ class MainActivity : Activity() {
     private val card get() = if (isNight) rgb(26, 33, 43) else Color.WHITE
     private val fg get() = if (isNight) rgb(242, 245, 248) else rgb(20, 24, 29)
     private val muted get() = if (isNight) rgb(154, 167, 181) else rgb(104, 112, 124)
-    private val primary get() = if (isNight) rgb(46, 124, 214) else rgb(23, 99, 198)
+    private val primary get() = if (isNight) rgb(38, 96, 176) else rgb(1, 51, 123)
     private val secondary get() = if (isNight) rgb(38, 49, 62) else rgb(226, 232, 241)
     private val tile get() = if (isNight) rgb(38, 49, 62) else rgb(231, 236, 243)
     private val dividerColor get() = if (isNight) rgb(43, 54, 68) else rgb(227, 231, 237)
     private val danger get() = rgb(198, 40, 40)
-    private val accentCyan get() = if (isNight) rgb(64, 170, 205) else rgb(47, 168, 201)
+    private val accentCyan get() = if (isNight) rgb(64, 124, 196) else rgb(11, 74, 158)
     private val borderColor get() = if (isNight) rgb(51, 65, 85) else rgb(203, 214, 228)
     /** Lapisan redup transparan di sekeliling kartu melayang; app asal tetap terlihat. */
     private val scrim get() = if (isNight) Color.argb(165, 0, 0, 0) else Color.argb(115, 10, 15, 25)
@@ -269,7 +270,11 @@ class MainActivity : Activity() {
         val root = screenRoot()
         val content = column()
 
-        content.addView(gradientHeader("Lempar Teks", "Tempel teks, lempar ke mana saja."))
+        content.addView(bigHeader(
+            "Lempar Teks", "Tempel teks, lempar ke mana saja.",
+            R.drawable.ic_settings, "Pengaturan",
+            onIcon = { screen = SCREEN_SETTINGS; render() }
+        ))
 
         crashCard()?.let { content.addView(it, topParams(14)) }
 
@@ -288,7 +293,8 @@ class MainActivity : Activity() {
             maxLines = 8
         }
         inputCard.addView(input)
-        content.addView(inputCard, topParams(16))
+        inputCard.elevation = dp(4).toFloat()
+        content.addView(inputCard, topParams(-34))
 
         val tools = row()
         tools.addView(secondaryButton("Bersihkan Link") {
@@ -317,7 +323,7 @@ class MainActivity : Activity() {
         root.addView(scrollOf(content), LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
-        root.addView(bottomNav(SCREEN_DASHBOARD))
+
         setContentView(root)
     }
 
@@ -352,7 +358,7 @@ class MainActivity : Activity() {
     private fun showShareInput() {
         screen = SCREEN_SHARE_INPUT
         val root = screenRoot(backgroundColor = scrim)
-        val cardView = cardLayout(padding = 16, solid = true).apply {
+        val cardView = cardLayout(padding = 14, solid = true).apply {
             elevation = dp(8).toFloat()
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
@@ -375,7 +381,7 @@ class MainActivity : Activity() {
             gravity = Gravity.TOP or Gravity.START
             background = rounded(tile, 12)
             setPadding(dp(10), dp(10), dp(10), dp(10))
-            minLines = 2
+            minLines = 1
             maxLines = 5
         }
         if (sharedOriginalText.isBlank() && !processTextMode && !shortcutMode) {
@@ -459,7 +465,7 @@ class MainActivity : Activity() {
         val grid = GridLayout(this).apply { columnCount = 2 }
         for (action in actions) {
             val tileView = row().apply {
-                background = outlined(14)
+                background = solidCard(16)
                 setPadding(dp(10), dp(8), dp(10), dp(8))
                 minimumHeight = dp(64)
                 isClickable = true
@@ -511,10 +517,10 @@ class MainActivity : Activity() {
     ): View {
         val rowView = row()
         rowView.setPadding(0, dp(7), 0, dp(7))
-        rowView.addView(actionIconView(action, 50), fixedParams(50, 50))
+        rowView.addView(actionIconView(action, 46), fixedParams(46, 46))
 
         val texts = column()
-        texts.addView(bodyText(action.name, fg, 16f).apply {
+        texts.addView(bodyText(action.name, fg, 15f).apply {
             setTypeface(Typeface.DEFAULT, Typeface.BOLD)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -537,19 +543,19 @@ class MainActivity : Activity() {
                 clearDraft()
                 screen = SCREEN_EDIT
                 render()
-            }, fixedParams(42, 42))
+            }, fixedParams(36, 36))
             rowView.addView(drawableIconButton(R.drawable.ic_chevron_up, "Naik") {
                 store.move(action.id, -1); render()
             }.apply {
                 isEnabled = index > 0
                 alpha = if (index > 0) 1f else 0.3f
-            }, fixedParams(42, 42).apply { leftMargin = dp(6) })
+            }, fixedParams(36, 36).apply { leftMargin = dp(4) })
             rowView.addView(drawableIconButton(R.drawable.ic_chevron_down, "Turun") {
                 store.move(action.id, 1); render()
             }.apply {
                 isEnabled = index < total - 1
                 alpha = if (index < total - 1) 1f else 0.3f
-            }, fixedParams(42, 42).apply { leftMargin = dp(6) })
+            }, fixedParams(36, 36).apply { leftMargin = dp(4) })
             val toggle = Switch(this).apply {
                 isChecked = action.enabled
                 showText = false
@@ -602,11 +608,15 @@ class MainActivity : Activity() {
         val root = screenRoot()
         val content = column()
 
-        content.addView(gradientHeader("Pengaturan", ""))
+        content.addView(bigHeader(
+            "Pengaturan", "Open in Actions",
+            R.drawable.ic_arrow_back, "Kembali",
+            onIcon = { screen = SCREEN_DASHBOARD; render() }, iconFirst = true
+        ))
 
         // --- Open in Actions ---
         val actions = store.list()
-        content.addView(sectionLabel("Open in Actions"), topParams(18))
+
         val listCard = cardLayout()
         if (actions.isEmpty()) {
             listCard.addView(bodyText("Belum ada aksi.", muted, 14f), topParams(12))
@@ -625,17 +635,18 @@ class MainActivity : Activity() {
             screen = SCREEN_PICK_APP
             render()
         }, topParams(8))
-        content.addView(listCard, topParams(8))
+        listCard.elevation = dp(4).toFloat()
+        content.addView(listCard, topParams(-34))
 
         content.addView(
-            bodyText("Versi 2.6", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 2.7", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 
         root.addView(scrollOf(content), LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
-        root.addView(bottomNav(SCREEN_SETTINGS))
+
         setContentView(root)
     }
 
@@ -672,42 +683,12 @@ class MainActivity : Activity() {
             return
         }
         try {
-            if (returnScreen == SCREEN_SHARE_INPUT && inputText.isNotBlank()) {
-                val send = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, inputText)
-                    setPackage(pkg)
-                }
-                val supported = try {
-                    packageManager.resolveActivity(send, 0) != null
-                } catch (t: Throwable) {
-                    false
-                }
-                var sent = false
-                if (supported) {
-                    try {
-                        startActivity(send)
-                        sent = true
-                    } catch (t: Throwable) {
-                        // Ditolak: buka biasa di bawah, teks diabaikan.
-                    }
-                }
-                if (!sent) {
-                    val launch = packageManager.getLaunchIntentForPackage(pkg)
-                    if (launch == null) {
-                        toast("Aplikasi \"${action.name}\" tidak terpasang.")
-                        return
-                    }
-                    startActivity(launch)
-                }
-            } else {
-                val launch = packageManager.getLaunchIntentForPackage(pkg)
-                if (launch == null) {
-                    toast("Aplikasi \"${action.name}\" tidak terpasang.")
-                    return
-                }
-                startActivity(launch)
+            val launch = packageManager.getLaunchIntentForPackage(pkg)
+            if (launch == null) {
+                toast("Aplikasi \"${action.name}\" tidak terpasang.")
+                return
             }
+            startActivity(launch)
             if (shareMode) finish()
         } catch (t: Throwable) {
             toast("Aplikasi \"${action.name}\" tidak bisa dibuka.")
@@ -1272,6 +1253,67 @@ class MainActivity : Activity() {
         }
 
     /** Header halaman dengan aksen gradasi lembut. */
+    /** Header besar biru ikon app dengan lingkaran dekorasi dan tombol tonal. */
+    private fun bigHeader(
+        title: String, subtitle: String, iconRes: Int?, iconDescription: String,
+        onIcon: (() -> Unit)? = null, iconFirst: Boolean = false
+    ): View = FrameLayout(this).apply {
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(rgb(1, 42, 102), primary, accentCyan)
+        ).apply { shape = GradientDrawable.RECTANGLE; cornerRadius = dp(24).toFloat() }
+        clipToOutline = true
+        fun circle(sizeDp: Int, alpha: Int, gravity: Int, right: Int, top: Int, bottom: Int) {
+            addView(View(this@MainActivity).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.argb(alpha, 255, 255, 255))
+                }
+            }, FrameLayout.LayoutParams(dp(sizeDp), dp(sizeDp)).apply {
+                this.gravity = gravity; rightMargin = dp(right)
+                topMargin = dp(top); bottomMargin = dp(bottom)
+            })
+        }
+        circle(158, 30, Gravity.END or Gravity.BOTTOM, -48, 0, -70)
+        circle(110, 20, Gravity.END or Gravity.TOP, 42, -56, 0)
+        val rowView = row().apply { setPadding(dp(18), dp(20), dp(18), dp(52)) }
+        val texts = column()
+        texts.addView(TextView(this@MainActivity).apply {
+            text = title; textSize = 22f; setTextColor(Color.WHITE)
+            setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+        })
+        if (subtitle.isNotBlank()) {
+            texts.addView(bodyText(subtitle, Color.argb(225, 255, 255, 255), 12f), topParams(3))
+        }
+        val iconView = if (iconRes != null && onIcon != null) {
+            ImageButton(this@MainActivity).apply {
+                setImageResource(iconRes); setColorFilter(Color.WHITE)
+                contentDescription = iconDescription
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.argb(52, 255, 255, 255))
+                }
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+                setOnClickListener {
+                    try { onIcon() } catch (t: Throwable) {
+                        toast("Terjadi kesalahan: ${t.javaClass.simpleName}: ${t.message}")
+                    }
+                }
+            }
+        } else null
+        if (iconFirst && iconView != null) {
+            rowView.addView(iconView, fixedParams(42, 42))
+            rowView.addView(texts, weightParams(leftMargin = 12))
+        } else {
+            rowView.addView(texts, weightParams())
+            if (iconView != null) rowView.addView(
+                iconView, fixedParams(42, 42).apply { leftMargin = dp(10) })
+        }
+        addView(rowView, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+    }
+
     private fun gradientHeader(
         title: String, subtitle: String, compact: Boolean = false, gray: Boolean = false
     ): View =
@@ -1337,7 +1379,7 @@ class MainActivity : Activity() {
         onOutsideTap: (() -> Unit)? = null
     ) {
         val content = column().apply {
-            setPadding(dp(10), dp(12), dp(10), dp(12))
+            setPadding(dp(18), dp(12), dp(18), dp(12))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.MATCH_PARENT
@@ -1369,9 +1411,18 @@ class MainActivity : Activity() {
         root.addView(scrollOf(content), fillParams())
     }
 
+    /** Latar solid dengan bingkai halus; tidak transparan. */
+    private fun solidCard(radiusDp: Int): GradientDrawable =
+        GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(radiusDp).toFloat()
+            setColor(card)
+            setStroke(dp(1), borderColor)
+        }
+
     private fun cardLayout(padding: Int = 16, solid: Boolean = false): LinearLayout =
         column().apply {
-            background = if (solid) rounded(card, 16) else outlined(16)
+            background = solidCard(16)
             elevation = if (solid) dp(1).toFloat() else 0f
             setPadding(dp(padding), dp(padding), dp(padding), dp(padding))
         }
