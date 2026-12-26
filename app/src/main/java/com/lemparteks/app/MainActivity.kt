@@ -354,10 +354,14 @@ class MainActivity : Activity() {
         val root = screenRoot(backgroundColor = scrim)
         val cardView = cardLayout(padding = 16, solid = true).apply {
             elevation = dp(8).toFloat()
-            background = rounded(
-                Color.argb(228, Color.red(card), Color.green(card), Color.blue(card)),
-                20, outline
-            )
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(20).toFloat()
+                setColor(
+                    Color.argb(228, Color.red(card), Color.green(card), Color.blue(card))
+                )
+                setStroke(dp(1), borderColor)
+            }
         }
         cardView.addView(gradientHeader("Lempar Teks", "", compact = true, gray = true))
 
