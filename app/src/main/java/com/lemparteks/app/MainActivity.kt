@@ -276,16 +276,16 @@ class MainActivity : Activity() {
             inputText = TemplateEngine.cleanLinks(input.text.toString())
             input.setText(inputText)
             input.setSelection(input.text.length)
-        }, weightParams(rightMargin = 10))
+        }.apply { minimumHeight = dp(38); textSize = 13f },
+            weightParams(rightMargin = 10))
         tools.addView(dangerButton("Hapus Teks") {
             inputText = ""
             input.setText("")
-        }, weightParams())
-        content.addView(tools, topParams(12))
+        }.apply { minimumHeight = dp(38); textSize = 13f }, weightParams())
+        content.addView(tools, topParams(10))
 
-        content.addView(sectionLabel("Aksi Aktif"), topParams(16))
         val grid = actionGrid(SCREEN_DASHBOARD)
-        content.addView(grid, topParams(8))
+        content.addView(grid, topParams(14))
         fun refreshGrid() {
             grid.alpha = 1f
         }
@@ -294,11 +294,6 @@ class MainActivity : Activity() {
             refreshGrid()
         })
         refreshGrid()
-        content.addView(
-            bodyText("Ketuk aksi untuk langsung membuka.", muted, 12f)
-                .apply { gravity = Gravity.CENTER },
-            topParams(10)
-        )
 
         root.addView(scrollOf(content), LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
@@ -341,9 +336,7 @@ class MainActivity : Activity() {
         val cardView = cardLayout(padding = 16, solid = true).apply {
             elevation = dp(8).toFloat()
         }
-        cardView.addView(gradientHeader(
-            "Lempar Teks", "Ketik teksnya, lalu ketuk aksinya.", compact = true
-        ))
+        cardView.addView(gradientHeader("Lempar Teks", "", compact = true))
 
         val input = EditText(this).apply {
             setText(inputText)
@@ -379,13 +372,13 @@ class MainActivity : Activity() {
                     inputText = sharedUrl
                     input.setText(inputText)
                     input.setSelection(input.text.length)
-                }.apply { minimumHeight = dp(42); textSize = 14f },
+                }.apply { minimumHeight = dp(38); textSize = 13f },
                     weightParams(rightMargin = 8))
             }
             tools.addView(dangerButton("Hapus Teks") {
                 inputText = ""
                 input.setText("")
-            }.apply { minimumHeight = dp(42); textSize = 14f }, weightParams())
+            }.apply { minimumHeight = dp(38); textSize = 13f }, weightParams())
             cardView.addView(tools, topParams(8))
         }
 
@@ -436,7 +429,12 @@ class MainActivity : Activity() {
                 setOnClickListener {
                     try {
                         if (inputText.isBlank()) {
-                            toast("Ketik teksnya dulu.")
+                            val home = TemplateEngine.homeUrl(action.template)
+                            if (home == null) {
+                                toast("Ketik teksnya dulu.")
+                            } else {
+                                openUrl(home, action.fallbackUrl, action.id, returnScreen)
+                            }
                         } else {
                             openAction(action, returnScreen)
                         }
@@ -452,10 +450,7 @@ class MainActivity : Activity() {
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             })
-            texts.addView(
-                bodyText(if (action.isDefault) "Default" else "Custom Action", muted, 11f)
-                    .apply { maxLines = 1 }
-            )
+            texts.gravity = Gravity.CENTER_VERTICAL
             tileView.addView(texts, weightParams(leftMargin = 8))
             grid.addView(tileView, GridLayout.LayoutParams().apply {
                 width = 0
@@ -476,8 +471,8 @@ class MainActivity : Activity() {
         onClick: (() -> Unit)? = null
     ): View {
         val rowView = row()
-        rowView.setPadding(0, dp(10), 0, dp(10))
-        rowView.addView(iconTile(action.icon, 56), fixedParams(56, 56))
+        rowView.setPadding(0, dp(7), 0, dp(7))
+        rowView.addView(iconTile(action.icon, 50), fixedParams(50, 50))
 
         val texts = column()
         texts.addView(bodyText(action.name, fg, 16f).apply {
@@ -525,7 +520,7 @@ class MainActivity : Activity() {
                         intArrayOf(android.R.attr.state_checked),
                         intArrayOf()
                     ),
-                    intArrayOf(primary, if (isNight) rgb(70, 80, 92) else rgb(196, 205, 216))
+                    intArrayOf(rgb(13, 84, 180), if (isNight) rgb(70, 80, 92) else rgb(196, 205, 216))
                 )
                 setOnCheckedChangeListener { _, checked ->
                     try {
@@ -562,15 +557,12 @@ class MainActivity : Activity() {
         val root = screenRoot()
         val content = column()
 
-        content.addView(gradientHeader(
-            "Pengaturan", "Atur aksi yang muncul di bawah kotak input."
-        ))
+        content.addView(gradientHeader("Pengaturan", ""))
 
         // --- Open in Actions ---
         val actions = store.list()
         content.addView(sectionLabel("Open in Actions"), topParams(18))
         val listCard = cardLayout()
-        listCard.addView(bodyText("Aksi aktif muncul di bawah kotak input.", muted, 13f))
         if (actions.isEmpty()) {
             listCard.addView(bodyText("Belum ada aksi.", muted, 14f), topParams(12))
         }
@@ -587,7 +579,7 @@ class MainActivity : Activity() {
         content.addView(listCard, topParams(8))
 
         content.addView(
-            bodyText("Versi 2.2", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 2.3", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 
@@ -627,7 +619,7 @@ class MainActivity : Activity() {
         content.addView(header)
 
         // --- Nama ---
-        content.addView(sectionLabel("Nama"), topParams(18))
+        content.addView(sectionLabel("Nama"), topParams(12))
         val nameCard = cardLayout()
         val nameRow = row()
         var selectedIcon = draftIcon ?: existing?.icon ?: "\uD83D\uDD17"
@@ -667,14 +659,11 @@ class MainActivity : Activity() {
         nameColumn.addView(divider())
         nameRow.addView(nameColumn, weightParams(leftMargin = 14))
         nameCard.addView(nameRow)
-        nameCard.addView(
-            bodyText("Ketuk ikon untuk memilih dari grid.", muted, 12f), topParams(10)
-        )
         nameCard.addView(emojiGrid, topParams(8))
         content.addView(nameCard, topParams(8))
 
         // --- Template URL ---
-        content.addView(sectionLabel("Template URL"), topParams(18))
+        content.addView(sectionLabel("Template URL"), topParams(12))
         val templateCard = cardLayout()
         val templateField = EditText(this).apply {
             hint = "mis. https://www.youtube.com/results?search_query={encoded}"
@@ -711,7 +700,7 @@ class MainActivity : Activity() {
         content.addView(templateCard, topParams(8))
 
         // --- Placeholder chips ---
-        content.addView(sectionLabel("Placeholder (Ketuk untuk Menyisipkan)"), topParams(18))
+        content.addView(sectionLabel("Placeholder (Ketuk untuk Menyisipkan)"), topParams(12))
         val chipCard = cardLayout()
         val chipGrid = GridLayout(this).apply { columnCount = 2 }
         for ((token, label) in PLACEHOLDER_LABELS) {
@@ -723,7 +712,7 @@ class MainActivity : Activity() {
                 textSize = 12f
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
-                minimumHeight = dp(40)
+                minimumHeight = dp(36)
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
                 setPadding(dp(10), dp(6), dp(10), dp(6))
             }
@@ -746,7 +735,7 @@ class MainActivity : Activity() {
         content.addView(chipCard, topParams(8))
 
         // --- Fallback ---
-        content.addView(sectionLabel("Fallback URL (Opsional)"), topParams(18))
+        content.addView(sectionLabel("Fallback URL (Opsional)"), topParams(12))
         val fallbackCard = cardLayout()
         val fallbackField = plainField("https://... jika aplikasi tujuan tidak ada").apply {
             setText(draftFallback ?: existing?.fallbackUrl ?: "")
@@ -1017,14 +1006,16 @@ class MainActivity : Activity() {
     private fun gradientHeader(title: String, subtitle: String, compact: Boolean = false): View =
         column().apply {
             background = gradient(18)
-            setPadding(dp(18), dp(if (compact) 12 else 16), dp(18), dp(if (compact) 12 else 16))
+            setPadding(dp(18), dp(if (compact) 9 else 16), dp(18), dp(if (compact) 9 else 16))
             addView(TextView(this@MainActivity).apply {
                 text = title
-                textSize = if (compact) 19f else 24f
+                textSize = if (compact) 16f else 24f
                 setTextColor(Color.WHITE)
                 setTypeface(Typeface.DEFAULT, Typeface.BOLD)
             })
-            addView(bodyText(subtitle, rgb(220, 239, 255), 13f), topParams(3))
+            if (subtitle.isNotBlank()) {
+                addView(bodyText(subtitle, rgb(220, 239, 255), 13f), topParams(3))
+            }
         }
 
     /** Root dengan padding aman dari status bar / navigation bar / keyboard. */

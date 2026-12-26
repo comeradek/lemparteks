@@ -125,6 +125,25 @@ object TemplateEngine {
         return validateTemplate(f)
     }
 
+    /**
+     * Halaman utama tujuan untuk input kosong: skema + host saja.
+     * Null jika template tidak punya halaman utama (tel:, mailto:, dsb).
+     */
+    fun homeUrl(template: String): String? {
+        val t = template.trim()
+        val sep = t.indexOf("://")
+        if (sep <= 0) return null
+        val scheme = t.substring(0, sep)
+        val rest = t.substring(sep + 3)
+        var end = rest.length
+        for (i in rest.indices) {
+            val c = rest[i]
+            if (c == '/' || c == '?' || c == '#' || c == '{') { end = i; break }
+        }
+        val host = rest.substring(0, end)
+        return if (host.isEmpty()) "$scheme://" else "$scheme://$host/"
+    }
+
     /** Ganti semua placeholder dengan nilai dari teks input. */
     fun fill(template: String, input: String): String {
         val query = input.trim()

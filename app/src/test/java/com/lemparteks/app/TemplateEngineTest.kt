@@ -123,4 +123,22 @@ class TemplateEngineTest {
         )
         assertNull(TemplateEngine.extractFirstUrl("tidak ada link di sini"))
     }
+
+    @Test
+    fun homeUrlCutsToDomain() {
+        assertEquals(
+            "https://music.youtube.com/",
+            TemplateEngine.homeUrl("https://music.youtube.com/search?q={encoded}")
+        )
+        assertEquals(
+            "https://www.google.com/",
+            TemplateEngine.homeUrl("https://www.google.com/search?q={encoded}")
+        )
+        assertEquals(
+            "contohapp://",
+            TemplateEngine.homeUrl("contohapp://search?q={encoded}")
+        )
+        assertEquals(null, TemplateEngine.homeUrl("tel:{query}"))
+        assertEquals(null, TemplateEngine.homeUrl("mailto:{query}"))
+    }
 }

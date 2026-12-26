@@ -221,3 +221,12 @@ menampilkan kartu pesan, dan Gunakan Link hanya tampil jika ada URL.
 Semua tombol hapus beraksen background merah. Ikon kontrol konsisten
 42dp vektor. Indikator strip di bawah ikon navigasi bawah dihapus;
 aksen biru tab aktif sudah cukup.
+
+Pembaruan v2.3 (disepakati 2026-12-26): input kosong ketuk aksi
+membuka halaman utama tujuan (template dipotong sampai skema+host;
+tel:/mailto: tetap minta teks). Label/kalimat bantuan yang tidak
+perlu dibuang, subtitle Default/Custom Action hilang dari tile grid,
+tombol Bersihkan Link/Hapus Teks dikecilkan, baris Pengaturan
+dipadatkan dengan toggle biru tegas, form edit dirapatkan, header
+kartu share diperkecil tanpa subtitle. Poin UI/UX yang tidak disebut
+pengguna tidak diubah.
