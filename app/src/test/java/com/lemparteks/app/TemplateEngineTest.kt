@@ -141,4 +141,14 @@ class TemplateEngineTest {
         assertEquals(null, TemplateEngine.homeUrl("tel:{query}"))
         assertEquals(null, TemplateEngine.homeUrl("mailto:{query}"))
     }
+
+    @Test
+    fun shareInitialTextByContent() {
+        assertEquals("", TemplateEngine.shareInitialText("https://shopee.co.id/produk/123"))
+        assertEquals("Hello world", TemplateEngine.shareInitialText("Hello world"))
+        assertEquals(
+            "Sepatu Lari",
+            TemplateEngine.shareInitialText("Sepatu Lari https://shopee.co.id/produk/123")
+        )
+    }
 }

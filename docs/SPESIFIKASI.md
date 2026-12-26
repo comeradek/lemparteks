@@ -230,3 +230,10 @@ tombol Bersihkan Link/Hapus Teks dikecilkan, baris Pengaturan
 dipadatkan dengan toggle biru tegas, form edit dirapatkan, header
 kartu share diperkecil tanpa subtitle. Poin UI/UX yang tidak disebut
 pengguna tidak diubah.
+
+Pembaruan v2.4 (disepakati 2026-12-26): isi awal share ditentukan
+dari isinya. Hanya link: input kosong + Gunakan Link/Hapus Teks.
+Teks tanpa link: langsung terisi, dua tombol hilang (sama seperti
+seleksi teks, karena tidak semua app mendukung menu seleksi
+langsung). Caption plus link: caption dibersihkan dari link lalu
+terisi, tombol tetap ada.

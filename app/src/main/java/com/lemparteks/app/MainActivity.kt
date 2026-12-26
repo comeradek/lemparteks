@@ -124,7 +124,11 @@ class MainActivity : Activity() {
         // Share biasa: default kosong, link hanya dipakai jika Gunakan Link ditekan.
         // Seleksi teks: teks terpilih langsung terisi dan bisa diedit.
         inputText = savedInstanceState?.getString(KEY_TEXT)
-            ?: if (processTextMode) sharedOriginalText else ""
+            ?: when {
+                processTextMode -> sharedOriginalText
+                shareMode -> TemplateEngine.shareInitialText(sharedOriginalText)
+                else -> ""
+            }
         screen = savedInstanceState?.getInt(
             KEY_SCREEN,
             if (shareMode) SCREEN_SHARE_INPUT else SCREEN_DASHBOARD
@@ -148,7 +152,8 @@ class MainActivity : Activity() {
         ) {
             processTextMode = intent.action == Intent.ACTION_PROCESS_TEXT
             sharedOriginalText = intentText(intent) ?: ""
-            inputText = if (processTextMode) sharedOriginalText else ""
+            inputText = if (processTextMode) sharedOriginalText
+                else TemplateEngine.shareInitialText(sharedOriginalText)
             shareMode = true
             screen = SCREEN_SHARE_INPUT
             render()
@@ -363,7 +368,9 @@ class MainActivity : Activity() {
 
         cardView.addView(input, topParams(10))
 
-        if (!processTextMode) {
+        val shareTextOnly = !processTextMode &&
+            TemplateEngine.extractFirstUrl(sharedOriginalText) == null
+        if (!processTextMode && !shareTextOnly) {
             val tools = row()
             val sharedUrl = TemplateEngine.extractFirstUrl(sharedOriginalText)
             if (sharedUrl != null) {
@@ -579,7 +586,7 @@ class MainActivity : Activity() {
         content.addView(listCard, topParams(8))
 
         content.addView(
-            bodyText("Versi 2.3", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 2.4", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 

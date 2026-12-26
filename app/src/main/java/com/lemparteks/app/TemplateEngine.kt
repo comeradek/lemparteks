@@ -283,6 +283,16 @@ object TemplateEngine {
         return result.toString().trim()
     }
 
+    /**
+     * Isi awal input dari share biasa, berdasarkan isinya:
+     * hanya link -> kosong; teks tanpa link -> teksnya;
+     * caption plus link -> caption dibersihkan dari link.
+     */
+    fun shareInitialText(text: String): String {
+        if (extractFirstUrl(text) == null) return text.trim()
+        return cleanLinks(text)
+    }
+
     /** URL pertama di dalam teks, atau null jika tidak ada. */
     fun extractFirstUrl(text: String): String? {
         var i = 0
