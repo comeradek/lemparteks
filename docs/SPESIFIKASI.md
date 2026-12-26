@@ -263,3 +263,8 @@ dekorasi biru ikon app, penuh sampai bar notifikasi; navigasi bawah
 kembali, gear dibuang; konsistensi radius/jarak/tipografi/tombol di
 semua layar; rounded dan aksen diperlembut; tinggi input setara tile
 aksi.
+
+Pembaruan v2.9: header benar-benar penuh sampai bar notifikasi
+(full-bleed tanpa padding root), glass kartu share dikembalikan
+semula, aksen putih navigasi bawah dibuang kembali transparan
+berbingkai seperti sebelumnya.

@@ -267,10 +267,13 @@ class MainActivity : Activity() {
     private fun showDashboard() {
         screen = SCREEN_DASHBOARD
         shareMode = false
-        val root = screenRoot()
-        val content = column()
+        val root = screenRoot(fullBleed = true)
+        val content = column().apply { setPadding(dp(16), 0, dp(16), 0) }
 
         window.statusBarColor = rgb(1, 42, 102)
+        window.decorView.systemUiVisibility =
+            window.decorView.systemUiVisibility and
+                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
         content.addView(bigHeader(
             "Lempar Teks", "Tempel teks, lempar ke mana saja.", null, ""
         ), fullBleedParams())
@@ -322,7 +325,7 @@ class MainActivity : Activity() {
         root.addView(scrollOf(content), LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
-        root.addView(bottomNav(SCREEN_DASHBOARD), topParams(10))
+        root.addView(bottomNav(SCREEN_DASHBOARD), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(16); rightMargin = dp(16); topMargin = dp(10) })
         setContentView(root)
     }
 
@@ -357,7 +360,7 @@ class MainActivity : Activity() {
     private fun showShareInput() {
         screen = SCREEN_SHARE_INPUT
         val root = screenRoot(backgroundColor = scrim)
-        val cardView = cardLayout(padding = 14, solid = true).apply {
+        val cardView = cardLayout(padding = 16, solid = true).apply {
             elevation = dp(8).toFloat()
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
@@ -606,10 +609,13 @@ class MainActivity : Activity() {
     private fun showSettings() {
         screen = SCREEN_SETTINGS
         shareMode = false
-        val root = screenRoot()
-        val content = column()
+        val root = screenRoot(fullBleed = true)
+        val content = column().apply { setPadding(dp(16), 0, dp(16), 0) }
 
         window.statusBarColor = rgb(1, 42, 102)
+        window.decorView.systemUiVisibility =
+            window.decorView.systemUiVisibility and
+                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
         content.addView(bigHeader(
             "Pengaturan", "Open in Actions", null, ""
         ), fullBleedParams())
@@ -639,14 +645,14 @@ class MainActivity : Activity() {
         content.addView(listCard, topParams(14))
 
         content.addView(
-            bodyText("Versi 2.8", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 2.9", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 
         root.addView(scrollOf(content), LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
-        root.addView(bottomNav(SCREEN_SETTINGS), topParams(10))
+        root.addView(bottomNav(SCREEN_SETTINGS), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(16); rightMargin = dp(16); topMargin = dp(10) })
         setContentView(root)
     }
 
@@ -1310,7 +1316,7 @@ class MainActivity : Activity() {
                 topMargin = dp(top); bottomMargin = dp(bottom)
             })
         }
-        val rowView = row().apply { setPadding(dp(20), dp(18), dp(20), dp(46)) }
+        val rowView = row().apply { setPadding(dp(20), dp(44), dp(20), dp(46)) }
         val texts = column()
         texts.addView(TextView(this@MainActivity).apply {
             text = title; textSize = 22f; setTextColor(Color.WHITE)
@@ -1366,11 +1372,14 @@ class MainActivity : Activity() {
         }
 
     /** Root dengan padding aman dari status bar / navigation bar / keyboard. */
-    private fun screenRoot(backgroundColor: Int? = null): LinearLayout =
+    private fun screenRoot(
+        backgroundColor: Int? = null, fullBleed: Boolean = false
+    ): LinearLayout =
         LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setBackgroundColor(backgroundColor ?: bg)
-        setPadding(dp(16), dp(12), dp(16), dp(12))
+        if (fullBleed) setPadding(0, 0, 0, dp(12))
+        else setPadding(dp(16), dp(12), dp(16), dp(12))
         setOnApplyWindowInsetsListener { view, insets ->
             val left: Int
             val top: Int
@@ -1387,7 +1396,11 @@ class MainActivity : Activity() {
                 @Suppress("DEPRECATION") right = insets.systemWindowInsetRight
                 @Suppress("DEPRECATION") bottom = insets.systemWindowInsetBottom
             }
-            view.setPadding(dp(16) + left, dp(12) + top, dp(16) + right, dp(12) + bottom)
+            if (fullBleed) {
+                view.setPadding(0, 0, 0, dp(12) + bottom)
+            } else {
+                view.setPadding(dp(16) + left, dp(12) + top, dp(16) + right, dp(12) + bottom)
+            }
             insets
         }
     }
@@ -1413,7 +1426,7 @@ class MainActivity : Activity() {
         onOutsideTap: (() -> Unit)? = null
     ) {
         val content = column().apply {
-            setPadding(dp(18), dp(12), dp(18), dp(12))
+            setPadding(dp(10), dp(12), dp(10), dp(12))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.MATCH_PARENT
@@ -1564,7 +1577,7 @@ class MainActivity : Activity() {
     /** Navigasi bawah 2 halaman: Dashboard dan Pengaturan. */
     private fun bottomNav(selected: Int): View {
         val nav = column().apply {
-            background = solidCard(20)
+            background = outlined(20)
             setPadding(dp(8), dp(6), dp(8), dp(6))
         }
         val tabs = row()
@@ -1668,7 +1681,7 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply {
-            leftMargin = -dp(16); rightMargin = -dp(16); topMargin = -dp(12)
+            leftMargin = -dp(16); rightMargin = -dp(16); topMargin = 0
         }
 
     private fun topParams(topDp: Int): LinearLayout.LayoutParams =
