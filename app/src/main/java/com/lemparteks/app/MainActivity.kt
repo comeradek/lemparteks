@@ -274,9 +274,9 @@ class MainActivity : Activity() {
         window.decorView.systemUiVisibility =
             window.decorView.systemUiVisibility and
                 View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
-        content.addView(bigHeader(
+        root.addView(bigHeader(
             "Lempar Teks", "Tempel teks, lempar ke mana saja.", null, ""
-        ), fullBleedParams())
+        ))
 
         crashCard()?.let { content.addView(it, topParams(14)) }
 
@@ -616,9 +616,9 @@ class MainActivity : Activity() {
         window.decorView.systemUiVisibility =
             window.decorView.systemUiVisibility and
                 View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
-        content.addView(bigHeader(
+        root.addView(bigHeader(
             "Pengaturan", "Open in Actions", null, ""
-        ), fullBleedParams())
+        ))
 
         // --- Open in Actions ---
         val actions = store.list()
@@ -645,7 +645,7 @@ class MainActivity : Activity() {
         content.addView(listCard, topParams(14))
 
         content.addView(
-            bodyText("Versi 2.9", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 3.0", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 
