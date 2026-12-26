@@ -16,8 +16,14 @@ data class CustomAction(
     val isDefault: Boolean,
     val enabled: Boolean = true,
     /** "google" / "youtube" untuk aksi bawaan, null untuk Custom Action. */
-    val defaultKey: String? = null
-)
+    val defaultKey: String? = null,
+    /** "custom" untuk Custom Action, "quicklaunch" untuk peluncur app. */
+    val type: String = "custom",
+    /** Nama paket app tujuan untuk Quicklaunch. */
+    val packageName: String? = null
+) {
+    val isQuicklaunch: Boolean get() = type == "quicklaunch"
+}
 
 /**
  * Penyimpanan Action memakai SQLite bawaan Android.
@@ -42,6 +48,8 @@ class ActionStore(context: Context) :
                 is_default INTEGER NOT NULL DEFAULT 0,
                 enabled INTEGER NOT NULL DEFAULT 1,
                 default_key TEXT,
+                type TEXT NOT NULL DEFAULT 'custom',
+                package_name TEXT,
                 created_at INTEGER NOT NULL,
                 updated_at INTEGER NOT NULL
             )
@@ -56,6 +64,20 @@ class ActionStore(context: Context) :
                 db.execSQL(
                     "ALTER TABLE actions ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1"
                 )
+            } catch (e: Exception) {
+                // Kolom mungkin sudah ada; abaikan.
+            }
+        }
+        if (oldVersion < 4) {
+            try {
+                db.execSQL(
+                    "ALTER TABLE actions ADD COLUMN type TEXT NOT NULL DEFAULT 'custom'"
+                )
+            } catch (e: Exception) {
+                // Kolom mungkin sudah ada; abaikan.
+            }
+            try {
+                db.execSQL("ALTER TABLE actions ADD COLUMN package_name TEXT")
             } catch (e: Exception) {
                 // Kolom mungkin sudah ada; abaikan.
             }
@@ -147,6 +169,12 @@ class ActionStore(context: Context) :
                         },
                         defaultKey = cursor.getColumnIndex("default_key").let { idx ->
                             if (idx < 0) null else cursor.getString(idx)
+                        },
+                        type = cursor.getColumnIndex("type").let { idx ->
+                            if (idx < 0) "custom" else cursor.getString(idx) ?: "custom"
+                        },
+                        packageName = cursor.getColumnIndex("package_name").let { idx ->
+                            if (idx < 0) null else cursor.getString(idx)
                         }
                     )
                 )
@@ -200,6 +228,35 @@ class ActionStore(context: Context) :
         writableDatabase.update("actions", values, "id = ?", arrayOf(id.toString()))
     }
 
+    fun insertQuicklaunch(name: String, packageName: String): Long {
+        val now = System.currentTimeMillis()
+        val nextOrder = (list().maxOfOrNull { it.sortOrder } ?: -1) + 1
+        val values = ContentValues().apply {
+            put("name", name)
+            put("icon", "\uD83D\uDE80")
+            put("template", "")
+            put("fallback_url", null as String?)
+            put("sort_order", nextOrder)
+            put("trusted_scheme", 0)
+            put("is_default", 0)
+            put("enabled", 1)
+            put("default_key", null as String?)
+            put("type", "quicklaunch")
+            put("package_name", packageName)
+            put("created_at", now)
+            put("updated_at", now)
+        }
+        return writableDatabase.insert("actions", null, values)
+    }
+
+    fun rename(id: Long, name: String) {
+        val values = ContentValues().apply {
+            put("name", name)
+            put("updated_at", System.currentTimeMillis())
+        }
+        writableDatabase.update("actions", values, "id = ?", arrayOf(id.toString()))
+    }
+
     fun setTrusted(id: Long, trusted: Boolean) {
         val values = ContentValues().apply {
             put("trusted_scheme", if (trusted) 1 else 0)
@@ -248,7 +305,7 @@ class ActionStore(context: Context) :
 
     companion object {
         private const val DB_NAME = "lemparteks.db"
-        private const val DB_VERSION = 3
+        private const val DB_VERSION = 4
         private const val PREFS = "lemparteks_prefs"
         private const val KEY_SEEDED = "seeded_v1"
         private const val KEY_SEEDED_YOUTUBE = "seeded_youtube_v1"

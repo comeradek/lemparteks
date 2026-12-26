@@ -237,3 +237,11 @@ Teks tanpa link: langsung terisi, dua tombol hilang (sama seperti
 seleksi teks, karena tidak semua app mendukung menu seleksi
 langsung). Caption plus link: caption dibersihkan dari link lalu
 terisi, tombol tetap ada.
+
+Pembaruan v2.5 (disepakati 2026-12-26): fitur Quicklaunch dan app
+shortcut. Quicklaunch dipilih dari daftar app terpasang (ikon asli,
+pencarian), tampil campur satu grid dengan Custom Action di Dashboard
+dan ikut tampil di kartu share; di kartu share dengan teks, teks
+dilempar ke app tujuan, kosong membuka app biasa. Satu app shortcut
+"Lempar Teks" di tekan-lama launcher membuka kartu melayang di atas
+launcher. DB v4 menambah kolom type dan package_name.

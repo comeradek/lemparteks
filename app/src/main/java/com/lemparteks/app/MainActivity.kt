@@ -64,6 +64,7 @@ class MainActivity : Activity() {
      */
     private var shareMode: Boolean = false
     private var processTextMode: Boolean = false
+    private var shortcutMode: Boolean = false
 
     /** Teks/link asli dari share. Input mulai kosong; tombol Gunakan Link mengisinya. */
     private var sharedOriginalText: String = ""
@@ -116,9 +117,12 @@ class MainActivity : Activity() {
         val shared = intentText(intent)
         processTextMode = savedInstanceState?.getBoolean(KEY_PROCESS_TEXT)
             ?: (intent?.action == Intent.ACTION_PROCESS_TEXT)
+        shortcutMode = savedInstanceState?.getBoolean(KEY_SHORTCUT)
+            ?: (intent?.action == ACTION_SHORTCUT_CARD)
         shareMode = savedInstanceState?.getBoolean(KEY_SHARE_MODE)
             ?: (intent?.action == Intent.ACTION_SEND ||
-                intent?.action == Intent.ACTION_PROCESS_TEXT)
+                intent?.action == Intent.ACTION_PROCESS_TEXT ||
+                intent?.action == ACTION_SHORTCUT_CARD)
         sharedOriginalText = savedInstanceState?.getString(KEY_SHARED_ORIGINAL)
             ?: shared ?: ""
         // Share biasa: default kosong, link hanya dipakai jika Gunakan Link ditekan.
@@ -148,9 +152,11 @@ class MainActivity : Activity() {
             return
         }
         if (intent.action == Intent.ACTION_SEND ||
-            intent.action == Intent.ACTION_PROCESS_TEXT
+            intent.action == Intent.ACTION_PROCESS_TEXT ||
+            intent.action == ACTION_SHORTCUT_CARD
         ) {
             processTextMode = intent.action == Intent.ACTION_PROCESS_TEXT
+            shortcutMode = intent.action == ACTION_SHORTCUT_CARD
             sharedOriginalText = intentText(intent) ?: ""
             inputText = if (processTextMode) sharedOriginalText
                 else TemplateEngine.shareInitialText(sharedOriginalText)
@@ -167,6 +173,7 @@ class MainActivity : Activity() {
         outState.putLong(KEY_EDITING, editingId)
         outState.putBoolean(KEY_SHARE_MODE, shareMode)
         outState.putBoolean(KEY_PROCESS_TEXT, processTextMode)
+        outState.putBoolean(KEY_SHORTCUT, shortcutMode)
         outState.putString(KEY_SHARED_ORIGINAL, sharedOriginalText)
     }
 
@@ -190,6 +197,7 @@ class MainActivity : Activity() {
     private fun goBack(): Boolean = when (screen) {
         SCREEN_SETTINGS -> { screen = SCREEN_DASHBOARD; render(); true }
         SCREEN_EDIT -> { clearDraft(); screen = SCREEN_SETTINGS; render(); true }
+        SCREEN_PICK_APP -> { screen = SCREEN_SETTINGS; render(); true }
         // Back dari kartu input share: tutup, kembali ke aplikasi asal.
         SCREEN_SHARE_INPUT -> false
         SCREEN_CONFIRM -> { screen = pendingReturn; render(); true }
@@ -203,6 +211,7 @@ class MainActivity : Activity() {
                 SCREEN_SETTINGS -> showSettings()
                 SCREEN_EDIT -> showEdit()
                 SCREEN_SHARE_INPUT -> showShareInput()
+                SCREEN_PICK_APP -> showPickApp()
                 SCREEN_CONFIRM -> showConfirm()
                 SCREEN_ERROR -> showError()
                 else -> showDashboard()
@@ -356,7 +365,7 @@ class MainActivity : Activity() {
             minLines = 2
             maxLines = 5
         }
-        if (sharedOriginalText.isBlank() && !processTextMode) {
+        if (sharedOriginalText.isBlank() && !processTextMode && !shortcutMode) {
             cardView.addView(
                 bodyText("Tidak ada teks yang dibagikan.", fg, 14f), topParams(12)
             )
@@ -435,7 +444,9 @@ class MainActivity : Activity() {
                 isClickable = true
                 setOnClickListener {
                     try {
-                        if (inputText.isBlank()) {
+                        if (action.isQuicklaunch) {
+                            openQuicklaunch(action, returnScreen)
+                        } else if (inputText.isBlank()) {
                             val home = TemplateEngine.homeUrl(action.template)
                             if (home == null) {
                                 toast("Ketik teksnya dulu.")
@@ -450,7 +461,7 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            tileView.addView(iconTile(action.icon, 48), fixedParams(48, 48))
+            tileView.addView(actionIconView(action, 48), fixedParams(48, 48))
             val texts = column()
             texts.addView(bodyText(action.name, fg, 14f).apply {
                 setTypeface(Typeface.DEFAULT, Typeface.BOLD)
@@ -479,7 +490,7 @@ class MainActivity : Activity() {
     ): View {
         val rowView = row()
         rowView.setPadding(0, dp(7), 0, dp(7))
-        rowView.addView(iconTile(action.icon, 50), fixedParams(50, 50))
+        rowView.addView(actionIconView(action, 50), fixedParams(50, 50))
 
         val texts = column()
         texts.addView(bodyText(action.name, fg, 16f).apply {
@@ -488,7 +499,13 @@ class MainActivity : Activity() {
             ellipsize = TextUtils.TruncateAt.END
         })
         texts.addView(
-            bodyText(if (action.isDefault) "Default" else "Custom Action", muted, 12f)
+            bodyText(
+                when {
+                    action.isQuicklaunch -> "Quicklaunch"
+                    action.isDefault -> "Default"
+                    else -> "Custom Action"
+                }, muted, 12f
+            )
                 .apply { maxLines = 1 }
         )
         rowView.addView(texts, weightParams(leftMargin = 12, rightMargin = 8))
@@ -577,16 +594,20 @@ class MainActivity : Activity() {
             if (index > 0) listCard.addView(divider())
             listCard.addView(actionRow(action, showControls = true, index = index, total = actions.size))
         }
-        listCard.addView(primaryButton("Buat Aksi Baru") {
+        listCard.addView(primaryButton("Buat Custom Action") {
             editingId = -1L
             clearDraft()
             screen = SCREEN_EDIT
             render()
         }, topParams(14))
+        listCard.addView(secondaryButton("Tambah Quicklaunch") {
+            screen = SCREEN_PICK_APP
+            render()
+        }, topParams(8))
         content.addView(listCard, topParams(8))
 
         content.addView(
-            bodyText("Versi 2.4", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 2.5", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 
@@ -599,6 +620,201 @@ class MainActivity : Activity() {
 
     // ================= Aksi Baru / Edit =================
 
+    /** Ikon aksi: emoji untuk Custom Action, ikon app asli untuk Quicklaunch. */
+    private fun actionIconView(action: CustomAction, sizeDp: Int): View {
+        if (action.isQuicklaunch && action.packageName != null) {
+            try {
+                val drawable = packageManager.getApplicationIcon(action.packageName)
+                return ImageView(this).apply {
+                    setImageDrawable(drawable)
+                    background = rounded(tile, 12)
+                    scaleType = ImageView.ScaleType.CENTER_INSIDE
+                    setPadding(dp(6), dp(6), dp(6), dp(6))
+                    minimumWidth = dp(sizeDp)
+                    minimumHeight = dp(sizeDp)
+                }
+            } catch (t: Throwable) {
+                // App ter-uninstall: jatuh ke emoji roket.
+            }
+        }
+        return iconTile(action.icon, sizeDp)
+    }
+
+    /**
+     * Quicklaunch: di kartu share dengan teks, teks dilempar ke app tujuan;
+     * selain itu app dibuka biasa.
+     */
+    private fun openQuicklaunch(action: CustomAction, returnScreen: Int) {
+        val pkg = action.packageName
+        if (pkg == null) {
+            toast("Aplikasi tujuan tidak ditemukan.")
+            return
+        }
+        try {
+            if (returnScreen == SCREEN_SHARE_INPUT && inputText.isNotBlank()) {
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, inputText)
+                    setPackage(pkg)
+                }
+                startActivity(send)
+            } else {
+                val launch = packageManager.getLaunchIntentForPackage(pkg)
+                if (launch == null) {
+                    toast("Aplikasi \"${action.name}\" tidak terpasang.")
+                    return
+                }
+                startActivity(launch)
+            }
+            if (shareMode) finish()
+        } catch (t: Throwable) {
+            toast("Aplikasi \"${action.name}\" tidak bisa dibuka.")
+        }
+    }
+
+    /** Daftar app terpasang untuk dipilih jadi Quicklaunch. */
+    private fun showPickApp() {
+        screen = SCREEN_PICK_APP
+        val root = screenRoot()
+        val content = column()
+        val header = row()
+        header.addView(drawableIconButton(R.drawable.ic_arrow_back, "Kembali") {
+            screen = SCREEN_SETTINGS; render()
+        }, fixedParams(42, 42))
+        header.addView(
+            titleText("Tambah Quicklaunch", 22f), weightParams(leftMargin = 12)
+        )
+        content.addView(header)
+
+        val search = EditText(this).apply {
+            hint = "Cari aplikasi..."
+            setHintTextColor(muted)
+            setTextColor(fg)
+            textSize = 15f
+            isSingleLine = true
+            background = rounded(tile, 12)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        content.addView(search, topParams(14))
+
+        val listColumn = column()
+        content.addView(listColumn, topParams(8))
+
+        val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val apps = try {
+            packageManager.queryIntentActivities(launchIntent, 0)
+                .filter { it.activityInfo.packageName != packageName }
+                .map {
+                    it.loadLabel(packageManager).toString() to it.activityInfo.packageName
+                }
+                .distinctBy { it.second }
+                .sortedBy { it.first.lowercase() }
+        } catch (t: Throwable) {
+            emptyList()
+        }
+
+        fun renderApps(query: String) {
+            listColumn.removeAllViews()
+            val shown = apps.filter {
+                query.isBlank() || it.first.contains(query, ignoreCase = true)
+            }
+            if (shown.isEmpty()) {
+                listColumn.addView(
+                    bodyText("Tidak ada aplikasi yang cocok.", muted, 14f), topParams(12)
+                )
+            }
+            for ((label, pkg) in shown) {
+                val rowView = row().apply {
+                    setPadding(0, dp(7), 0, dp(7))
+                    isClickable = true
+                    setOnClickListener {
+                        try {
+                            store.insertQuicklaunch(label, pkg)
+                            toast("Quicklaunch \"$label\" ditambahkan.")
+                            screen = SCREEN_SETTINGS
+                            render()
+                        } catch (t: Throwable) {
+                            toast("Gagal menambahkan: ${t.message}")
+                        }
+                    }
+                }
+                val fake = CustomAction(
+                    id = -1, name = label, icon = "", template = "",
+                    fallbackUrl = null, sortOrder = 0, trustedScheme = false,
+                    isDefault = false, type = "quicklaunch", packageName = pkg
+                )
+                rowView.addView(actionIconView(fake, 46), fixedParams(46, 46))
+                rowView.addView(
+                    bodyText(label, fg, 15f).apply {
+                        setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
+                    },
+                    weightParams(leftMargin = 12)
+                )
+                listColumn.addView(rowView)
+                listColumn.addView(divider())
+            }
+        }
+        renderApps("")
+        search.addTextChangedListener(simpleWatcher { renderApps(it) })
+
+        root.addView(scrollOf(content), fillParams())
+        setContentView(root)
+    }
+
+    /** Edit Quicklaunch: ganti nama atau hapus. */
+    private fun showEditQuicklaunch(existing: CustomAction) {
+        val root = screenRoot()
+        val content = column()
+        val header = row()
+        header.addView(drawableIconButton(R.drawable.ic_arrow_back, "Kembali") {
+            screen = SCREEN_SETTINGS; render()
+        }, fixedParams(42, 42))
+        header.addView(
+            titleText("Edit Quicklaunch", 22f), weightParams(leftMargin = 12)
+        )
+        content.addView(header)
+
+        content.addView(sectionLabel("Nama"), topParams(12))
+        val nameCard = cardLayout()
+        val nameRow = row()
+        nameRow.addView(actionIconView(existing, 56), fixedParams(56, 56))
+        val nameField = plainField("Nama quicklaunch").apply {
+            setText(existing.name)
+        }
+        val nameColumn = column()
+        nameColumn.addView(nameField)
+        nameColumn.addView(divider())
+        nameRow.addView(nameColumn, weightParams(leftMargin = 14))
+        nameCard.addView(nameRow)
+        content.addView(nameCard, topParams(8))
+
+        content.addView(primaryButton("Simpan") {
+            val name = nameField.text.toString().trim()
+            if (name.isEmpty()) {
+                toast("Nama tidak boleh kosong.")
+            } else {
+                store.rename(existing.id, name)
+                toast("Quicklaunch \"$name\" disimpan.")
+                screen = SCREEN_SETTINGS
+                render()
+            }
+        }, topParams(14))
+        content.addView(secondaryButton("Batal") {
+            screen = SCREEN_SETTINGS; render()
+        }, topParams(8))
+        content.addView(dangerButton("Hapus Quicklaunch") {
+            store.delete(existing.id)
+            toast("Quicklaunch \"${existing.name}\" dihapus.")
+            screen = SCREEN_SETTINGS
+            render()
+        }, topParams(8))
+
+        root.addView(scrollOf(content), fillParams())
+        setContentView(root)
+    }
+
     private fun showEdit() {
         screen = SCREEN_EDIT
         val existing = if (editingId >= 0) {
@@ -609,6 +825,10 @@ class MainActivity : Activity() {
         if (editingId >= 0 && existing == null) {
             screen = SCREEN_SETTINGS
             showSettings()
+            return
+        }
+        if (existing != null && existing.isQuicklaunch) {
+            showEditQuicklaunch(existing)
             return
         }
 
@@ -1346,12 +1566,15 @@ class MainActivity : Activity() {
         private const val SCREEN_CONFIRM = 4
         private const val SCREEN_ERROR = 5
         private const val SCREEN_SHARE_INPUT = 6
+        private const val SCREEN_PICK_APP = 7
+        private const val ACTION_SHORTCUT_CARD = "com.lemparteks.app.SHORTCUT_CARD"
 
         private const val KEY_TEXT = "input_text"
         private const val KEY_SCREEN = "screen"
         private const val KEY_EDITING = "editing_id"
         private const val KEY_SHARE_MODE = "share_mode"
         private const val KEY_PROCESS_TEXT = "process_text_mode"
+        private const val KEY_SHORTCUT = "shortcut_mode"
         private const val KEY_SHARED_ORIGINAL = "shared_original"
         private const val PREFS = "lemparteks_prefs"
         private const val KEY_CRASH = "crash_log"
