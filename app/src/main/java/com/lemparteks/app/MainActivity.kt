@@ -270,11 +270,10 @@ class MainActivity : Activity() {
         val root = screenRoot()
         val content = column()
 
+        window.statusBarColor = rgb(1, 42, 102)
         content.addView(bigHeader(
-            "Lempar Teks", "Tempel teks, lempar ke mana saja.",
-            R.drawable.ic_settings, "Pengaturan",
-            onIcon = { screen = SCREEN_SETTINGS; render() }
-        ))
+            "Lempar Teks", "Tempel teks, lempar ke mana saja.", null, ""
+        ), fullBleedParams())
 
         crashCard()?.let { content.addView(it, topParams(14)) }
 
@@ -293,8 +292,8 @@ class MainActivity : Activity() {
             maxLines = 8
         }
         inputCard.addView(input)
-        inputCard.elevation = dp(4).toFloat()
-        content.addView(inputCard, topParams(-34))
+        inputCard.elevation = dp(2).toFloat()
+        content.addView(inputCard, topParams(14))
 
         val tools = row()
         tools.addView(secondaryButton("Bersihkan Link") {
@@ -323,7 +322,7 @@ class MainActivity : Activity() {
         root.addView(scrollOf(content), LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
-
+        root.addView(bottomNav(SCREEN_DASHBOARD), topParams(10))
         setContentView(root)
     }
 
@@ -379,8 +378,10 @@ class MainActivity : Activity() {
             setTextColor(fg)
             textSize = 15f
             gravity = Gravity.TOP or Gravity.START
-            background = rounded(tile, 12)
-            setPadding(dp(10), dp(10), dp(10), dp(10))
+            background = rounded(tile, 16)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            minimumHeight = dp(64)
+            textSize = 16f
             minLines = 1
             maxLines = 5
         }
@@ -465,7 +466,7 @@ class MainActivity : Activity() {
         val grid = GridLayout(this).apply { columnCount = 2 }
         for (action in actions) {
             val tileView = row().apply {
-                background = solidCard(16)
+                background = solidCard(20)
                 setPadding(dp(10), dp(8), dp(10), dp(8))
                 minimumHeight = dp(64)
                 isClickable = true
@@ -608,11 +609,10 @@ class MainActivity : Activity() {
         val root = screenRoot()
         val content = column()
 
+        window.statusBarColor = rgb(1, 42, 102)
         content.addView(bigHeader(
-            "Pengaturan", "Open in Actions",
-            R.drawable.ic_arrow_back, "Kembali",
-            onIcon = { screen = SCREEN_DASHBOARD; render() }, iconFirst = true
-        ))
+            "Pengaturan", "Open in Actions", null, ""
+        ), fullBleedParams())
 
         // --- Open in Actions ---
         val actions = store.list()
@@ -635,18 +635,18 @@ class MainActivity : Activity() {
             screen = SCREEN_PICK_APP
             render()
         }, topParams(8))
-        listCard.elevation = dp(4).toFloat()
-        content.addView(listCard, topParams(-34))
+        listCard.elevation = dp(2).toFloat()
+        content.addView(listCard, topParams(14))
 
         content.addView(
-            bodyText("Versi 2.7", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 2.8", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 
         root.addView(scrollOf(content), LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
-
+        root.addView(bottomNav(SCREEN_SETTINGS), topParams(10))
         setContentView(root)
     }
 
@@ -659,7 +659,7 @@ class MainActivity : Activity() {
                 val drawable = packageManager.getApplicationIcon(action.packageName)
                 return ImageView(this).apply {
                     setImageDrawable(drawable)
-                    background = rounded(tile, 12)
+                    background = rounded(tile, 16)
                     scaleType = ImageView.ScaleType.CENTER_INSIDE
                     setPadding(dp(6), dp(6), dp(6), dp(6))
                     minimumWidth = dp(sizeDp)
@@ -715,7 +715,7 @@ class MainActivity : Activity() {
             setTextColor(fg)
             textSize = 15f
             isSingleLine = true
-            background = rounded(tile, 12)
+            background = rounded(tile, 16)
             setPadding(dp(12), dp(10), dp(12), dp(10))
         }
         content.addView(search, topParams(14))
@@ -1253,16 +1253,52 @@ class MainActivity : Activity() {
         }
 
     /** Header halaman dengan aksen gradasi lembut. */
+    /** Latar header gelombang biru ikon app dengan lingkaran dekorasi. */
+    private inner class WaveDrawable : android.graphics.drawable.Drawable() {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        override fun draw(canvas: android.graphics.Canvas) {
+            val b = bounds
+            paint.shader = android.graphics.LinearGradient(
+                0f, b.top.toFloat(), 0f, b.bottom.toFloat(),
+                intArrayOf(rgb(1, 42, 102), primary, accentCyan), null,
+                android.graphics.Shader.TileMode.CLAMP
+            )
+            val path = android.graphics.Path()
+            path.moveTo(b.left.toFloat(), b.top.toFloat())
+            path.lineTo(b.right.toFloat(), b.top.toFloat())
+            path.lineTo(b.right.toFloat(), b.bottom - dp(28).toFloat())
+            path.quadTo(
+                b.centerX().toFloat(), b.bottom + dp(18).toFloat(),
+                b.left.toFloat(), b.bottom - dp(28).toFloat()
+            )
+            path.close()
+            canvas.drawPath(path, paint)
+            paint.shader = null
+            paint.color = Color.argb(30, 255, 255, 255)
+            canvas.drawCircle(
+                b.right - dp(30).toFloat(), b.bottom - dp(6).toFloat(),
+                dp(79).toFloat(), paint
+            )
+            paint.color = Color.argb(20, 255, 255, 255)
+            canvas.drawCircle(
+                b.right - dp(96).toFloat(), b.top + dp(2).toFloat(),
+                dp(55).toFloat(), paint
+            )
+        }
+        override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+        override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {
+            paint.colorFilter = colorFilter
+        }
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+    }
+
     /** Header besar biru ikon app dengan lingkaran dekorasi dan tombol tonal. */
     private fun bigHeader(
         title: String, subtitle: String, iconRes: Int?, iconDescription: String,
         onIcon: (() -> Unit)? = null, iconFirst: Boolean = false
     ): View = FrameLayout(this).apply {
-        background = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(rgb(1, 42, 102), primary, accentCyan)
-        ).apply { shape = GradientDrawable.RECTANGLE; cornerRadius = dp(24).toFloat() }
-        clipToOutline = true
+        background = WaveDrawable()
         fun circle(sizeDp: Int, alpha: Int, gravity: Int, right: Int, top: Int, bottom: Int) {
             addView(View(this@MainActivity).apply {
                 background = GradientDrawable().apply {
@@ -1274,9 +1310,7 @@ class MainActivity : Activity() {
                 topMargin = dp(top); bottomMargin = dp(bottom)
             })
         }
-        circle(158, 30, Gravity.END or Gravity.BOTTOM, -48, 0, -70)
-        circle(110, 20, Gravity.END or Gravity.TOP, 42, -56, 0)
-        val rowView = row().apply { setPadding(dp(18), dp(20), dp(18), dp(52)) }
+        val rowView = row().apply { setPadding(dp(20), dp(18), dp(20), dp(46)) }
         val texts = column()
         texts.addView(TextView(this@MainActivity).apply {
             text = title; textSize = 22f; setTextColor(Color.WHITE)
@@ -1422,7 +1456,7 @@ class MainActivity : Activity() {
 
     private fun cardLayout(padding: Int = 16, solid: Boolean = false): LinearLayout =
         column().apply {
-            background = solidCard(16)
+            background = solidCard(20)
             elevation = if (solid) dp(1).toFloat() else 0f
             setPadding(dp(padding), dp(padding), dp(padding), dp(padding))
         }
@@ -1477,7 +1511,7 @@ class MainActivity : Activity() {
             minimumHeight = dp(52)
             setTextColor(Color.WHITE)
             setTypeface(Typeface.DEFAULT, Typeface.BOLD)
-            background = gradient(12)
+            background = gradient(16)
             setPadding(dp(16), dp(10), dp(16), dp(10))
         }
 
@@ -1485,7 +1519,7 @@ class MainActivity : Activity() {
         baseButton(label, onClick).apply {
             setTextColor(fg)
             setTypeface(Typeface.DEFAULT, Typeface.BOLD)
-            background = rounded(secondary, 12)
+            background = rounded(secondary, 16)
             setPadding(dp(16), dp(10), dp(16), dp(10))
         }
 
@@ -1495,7 +1529,7 @@ class MainActivity : Activity() {
             setTextColor(if (isNight) rgb(255, 138, 128) else danger)
             setTypeface(Typeface.DEFAULT, Typeface.BOLD)
             background = rounded(
-                if (isNight) rgb(74, 28, 28) else rgb(253, 232, 232), 12
+                if (isNight) rgb(74, 28, 28) else rgb(253, 232, 232), 16
             )
             setPadding(dp(16), dp(10), dp(16), dp(10))
         }
@@ -1515,7 +1549,7 @@ class MainActivity : Activity() {
             setImageResource(resId)
             setColorFilter(fg)
             contentDescription = description
-            background = rounded(tile, 12)
+            background = rounded(tile, 16)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             setPadding(dp(9), dp(9), dp(9), dp(9))
             setOnClickListener {
@@ -1530,7 +1564,7 @@ class MainActivity : Activity() {
     /** Navigasi bawah 2 halaman: Dashboard dan Pengaturan. */
     private fun bottomNav(selected: Int): View {
         val nav = column().apply {
-            background = outlined(16)
+            background = solidCard(20)
             setPadding(dp(8), dp(6), dp(8), dp(6))
         }
         val tabs = row()
@@ -1627,6 +1661,15 @@ class MainActivity : Activity() {
 
     private fun fixedParams(widthDp: Int, heightDp: Int): LinearLayout.LayoutParams =
         LinearLayout.LayoutParams(dp(widthDp), dp(heightDp))
+
+    /** Header menembus padding root sampai tepi layar dan bar notifikasi. */
+    private fun fullBleedParams(): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            leftMargin = -dp(16); rightMargin = -dp(16); topMargin = -dp(12)
+        }
 
     private fun topParams(topDp: Int): LinearLayout.LayoutParams =
         LinearLayout.LayoutParams(

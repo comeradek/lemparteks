@@ -257,3 +257,9 @@ Pembaruan v2.7 (disepakati 2026-12-26): header besar biru ikon app
 header, gear/kembali lingkaran tonal, navigasi bawah dibuang;
 Quicklaunch murni membuka app dan membuang teks; tile solid tidak
 transparan; kartu share menyusut mengikuti isi; UI diperhalus.
+
+Pembaruan v2.8 (disepakati 2026-12-27): header gelombang + lingkaran
+dekorasi biru ikon app, penuh sampai bar notifikasi; navigasi bawah
+kembali, gear dibuang; konsistensi radius/jarak/tipografi/tombol di
+semua layar; rounded dan aksen diperlembut; tinggi input setara tile
+aksi.
