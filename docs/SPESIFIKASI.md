@@ -213,3 +213,11 @@ Pengaturan transparan berbingkai tipis; kartu melayang share tetap putih
 solid agar terbaca di atas aplikasi lain, dengan header gradasi yang sama.
 Ikon aksi tampil besar dan penuh di tile-nya, dan tile tidak memudar saat
 input kosong.
+
+Pembaruan v2.2 (disepakati 2026-12-26): seleksi teks (process text)
+langsung mengisi teks terpilih ke input dan tanpa tombol Gunakan
+Link/Hapus Teks; share membaca ClipData juga, share tanpa teks
+menampilkan kartu pesan, dan Gunakan Link hanya tampil jika ada URL.
+Semua tombol hapus beraksen background merah. Ikon kontrol konsisten
+42dp vektor. Indikator strip di bawah ikon navigasi bawah dihapus;
+aksen biru tab aktif sudah cukup.

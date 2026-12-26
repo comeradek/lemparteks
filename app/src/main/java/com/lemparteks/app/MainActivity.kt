@@ -63,6 +63,7 @@ class MainActivity : Activity() {
      * kembali ke aplikasi asal.
      */
     private var shareMode: Boolean = false
+    private var processTextMode: Boolean = false
 
     /** Teks/link asli dari share. Input mulai kosong; tombol Gunakan Link mengisinya. */
     private var sharedOriginalText: String = ""
@@ -113,14 +114,17 @@ class MainActivity : Activity() {
             // Dashboard tetap harus terbuka walau seed gagal.
         }
         val shared = intentText(intent)
+        processTextMode = savedInstanceState?.getBoolean(KEY_PROCESS_TEXT)
+            ?: (intent?.action == Intent.ACTION_PROCESS_TEXT)
         shareMode = savedInstanceState?.getBoolean(KEY_SHARE_MODE)
-            ?: (shared != null && shared.isNotBlank())
+            ?: (intent?.action == Intent.ACTION_SEND ||
+                intent?.action == Intent.ACTION_PROCESS_TEXT)
         sharedOriginalText = savedInstanceState?.getString(KEY_SHARED_ORIGINAL)
             ?: shared ?: ""
-        // Default kosong: user mengetik teksnya sendiri dulu.
-        // Link share hanya dipakai jika tombol Gunakan Link ditekan.
+        // Share biasa: default kosong, link hanya dipakai jika Gunakan Link ditekan.
+        // Seleksi teks: teks terpilih langsung terisi dan bisa diedit.
         inputText = savedInstanceState?.getString(KEY_TEXT)
-            ?: if (shareMode) "" else shared ?: ""
+            ?: if (processTextMode) sharedOriginalText else ""
         screen = savedInstanceState?.getInt(
             KEY_SCREEN,
             if (shareMode) SCREEN_SHARE_INPUT else SCREEN_DASHBOARD
@@ -139,11 +143,14 @@ class MainActivity : Activity() {
             render()
             return
         }
-        intentText(intent)?.let {
-            sharedOriginalText = it
-            inputText = ""
-            shareMode = it.isNotBlank()
-            screen = if (shareMode) SCREEN_SHARE_INPUT else SCREEN_DASHBOARD
+        if (intent.action == Intent.ACTION_SEND ||
+            intent.action == Intent.ACTION_PROCESS_TEXT
+        ) {
+            processTextMode = intent.action == Intent.ACTION_PROCESS_TEXT
+            sharedOriginalText = intentText(intent) ?: ""
+            inputText = if (processTextMode) sharedOriginalText else ""
+            shareMode = true
+            screen = SCREEN_SHARE_INPUT
             render()
         }
     }
@@ -154,6 +161,7 @@ class MainActivity : Activity() {
         outState.putInt(KEY_SCREEN, screen)
         outState.putLong(KEY_EDITING, editingId)
         outState.putBoolean(KEY_SHARE_MODE, shareMode)
+        outState.putBoolean(KEY_PROCESS_TEXT, processTextMode)
         outState.putString(KEY_SHARED_ORIGINAL, sharedOriginalText)
     }
 
@@ -226,6 +234,8 @@ class MainActivity : Activity() {
 
     private fun intentText(intent: Intent?): String? = when (intent?.action) {
         Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
+            ?: intent.clipData?.takeIf { it.itemCount > 0 }
+                ?.getItemAt(0)?.coerceToText(this)?.toString()
             ?: intent.getStringExtra(Intent.EXTRA_SUBJECT)
         Intent.ACTION_PROCESS_TEXT ->
             intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
@@ -267,7 +277,7 @@ class MainActivity : Activity() {
             input.setText(inputText)
             input.setSelection(input.text.length)
         }, weightParams(rightMargin = 10))
-        tools.addView(secondaryButton("Hapus Teks") {
+        tools.addView(dangerButton("Hapus Teks") {
             inputText = ""
             input.setText("")
         }, weightParams())
@@ -348,22 +358,36 @@ class MainActivity : Activity() {
             minLines = 2
             maxLines = 5
         }
+        if (sharedOriginalText.isBlank() && !processTextMode) {
+            cardView.addView(
+                bodyText("Tidak ada teks yang dibagikan.", fg, 14f), topParams(12)
+            )
+            cardView.addView(primaryButton("Kembali") { finish() }, topParams(14))
+            addCenteredCard(root, cardView, onOutsideTap = { finish() })
+            setContentView(root)
+            return
+        }
+
         cardView.addView(input, topParams(10))
 
-        val tools = row()
-        tools.addView(secondaryButton("Gunakan Link") {
-            // Isi input dengan link dari teks share, jika user memang ingin linknya.
-            inputText = TemplateEngine.extractFirstUrl(sharedOriginalText)
-                ?: sharedOriginalText
-            input.setText(inputText)
-            input.setSelection(input.text.length)
-        }.apply { minimumHeight = dp(42); textSize = 14f },
-            weightParams(rightMargin = 8))
-        tools.addView(secondaryButton("Hapus Teks") {
-            inputText = ""
-            input.setText("")
-        }.apply { minimumHeight = dp(42); textSize = 14f }, weightParams())
-        cardView.addView(tools, topParams(8))
+        if (!processTextMode) {
+            val tools = row()
+            val sharedUrl = TemplateEngine.extractFirstUrl(sharedOriginalText)
+            if (sharedUrl != null) {
+                tools.addView(secondaryButton("Gunakan Link") {
+                    // Isi input dengan link dari teks share, jika user memang ingin linknya.
+                    inputText = sharedUrl
+                    input.setText(inputText)
+                    input.setSelection(input.text.length)
+                }.apply { minimumHeight = dp(42); textSize = 14f },
+                    weightParams(rightMargin = 8))
+            }
+            tools.addView(dangerButton("Hapus Teks") {
+                inputText = ""
+                input.setText("")
+            }.apply { minimumHeight = dp(42); textSize = 14f }, weightParams())
+            cardView.addView(tools, topParams(8))
+        }
 
         val grid = actionGrid(SCREEN_SHARE_INPUT)
         cardView.addView(grid, topParams(10))
@@ -473,19 +497,19 @@ class MainActivity : Activity() {
                 clearDraft()
                 screen = SCREEN_EDIT
                 render()
-            }, fixedParams(40, 40))
+            }, fixedParams(42, 42))
             rowView.addView(drawableIconButton(R.drawable.ic_chevron_up, "Naik") {
                 store.move(action.id, -1); render()
             }.apply {
                 isEnabled = index > 0
                 alpha = if (index > 0) 1f else 0.3f
-            }, fixedParams(40, 40).apply { leftMargin = dp(6) })
+            }, fixedParams(42, 42).apply { leftMargin = dp(6) })
             rowView.addView(drawableIconButton(R.drawable.ic_chevron_down, "Turun") {
                 store.move(action.id, 1); render()
             }.apply {
                 isEnabled = index < total - 1
                 alpha = if (index < total - 1) 1f else 0.3f
-            }, fixedParams(40, 40).apply { leftMargin = dp(6) })
+            }, fixedParams(42, 42).apply { leftMargin = dp(6) })
             val toggle = Switch(this).apply {
                 isChecked = action.enabled
                 showText = false
@@ -563,7 +587,7 @@ class MainActivity : Activity() {
         content.addView(listCard, topParams(8))
 
         content.addView(
-            bodyText("Versi 2.1", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 2.2", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 
@@ -593,9 +617,9 @@ class MainActivity : Activity() {
         val content = column()
 
         val header = row()
-        header.addView(iconButton("\u2190", card) {
+        header.addView(drawableIconButton(R.drawable.ic_arrow_back, "Kembali") {
             clearDraft(); screen = SCREEN_SETTINGS; render()
-        }, fixedParams(40, 40))
+        }, fixedParams(42, 42))
         header.addView(
             titleText(if (existing == null) "Aksi Baru" else "Edit Aksi", 22f),
             weightParams(leftMargin = 12)
@@ -794,13 +818,13 @@ class MainActivity : Activity() {
         }, topParams(10))
 
         if (existing != null && existing.defaultKey == null) {
-            content.addView(secondaryButton("Hapus Aksi") {
+            content.addView(dangerButton("Hapus Aksi") {
                 store.delete(existing.id)
                 clearDraft()
                 toast("Aksi \"${existing.name}\" dihapus.")
                 screen = SCREEN_SETTINGS
                 render()
-            }.apply { setTextColor(danger) }, topParams(10))
+            }, topParams(10))
         }
 
         root.addView(scrollOf(content), fillParams())
@@ -1152,6 +1176,17 @@ class MainActivity : Activity() {
             setPadding(dp(16), dp(10), dp(16), dp(10))
         }
 
+    /** Tombol hapus: aksen background merah muda, teks merah. */
+    private fun dangerButton(label: String, onClick: () -> Unit): Button =
+        baseButton(label, onClick).apply {
+            setTextColor(if (isNight) rgb(255, 138, 128) else danger)
+            setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+            background = rounded(
+                if (isNight) rgb(74, 28, 28) else rgb(253, 232, 232), 12
+            )
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+        }
+
     private fun textButton(label: String, onClick: () -> Unit): Button =
         baseButton(label, onClick).apply {
             setTextColor(primary)
@@ -1169,7 +1204,7 @@ class MainActivity : Activity() {
             contentDescription = description
             background = rounded(tile, 12)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
-            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setPadding(dp(9), dp(9), dp(9), dp(9))
             setOnClickListener {
                 try {
                     onClick()
@@ -1212,12 +1247,6 @@ class MainActivity : Activity() {
             tabView.addView(bodyText(label, color, 12f).apply {
                 gravity = Gravity.CENTER
                 if (isSelected) setTypeface(Typeface.DEFAULT, Typeface.BOLD)
-            })
-            tabView.addView(View(this).apply {
-                background = if (isSelected) gradient(99) else null
-                layoutParams = LinearLayout.LayoutParams(dp(26), dp(5)).apply {
-                    topMargin = dp(3)
-                }
             })
             return tabView
         }
@@ -1324,6 +1353,7 @@ class MainActivity : Activity() {
         private const val KEY_SCREEN = "screen"
         private const val KEY_EDITING = "editing_id"
         private const val KEY_SHARE_MODE = "share_mode"
+        private const val KEY_PROCESS_TEXT = "process_text_mode"
         private const val KEY_SHARED_ORIGINAL = "shared_original"
         private const val PREFS = "lemparteks_prefs"
         private const val KEY_CRASH = "crash_log"
