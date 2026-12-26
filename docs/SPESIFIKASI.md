@@ -245,3 +245,9 @@ dan ikut tampil di kartu share; di kartu share dengan teks, teks
 dilempar ke app tujuan, kosong membuka app biasa. Satu app shortcut
 "Lempar Teks" di tekan-lama launcher membuka kartu melayang di atas
 launcher. DB v4 menambah kolom type dan package_name.
+
+Pembaruan v2.6 (disepakati 2026-12-26): share judul+link punya tiga
+tombol Gunakan Judul/Gunakan Link/Hapus (Gunakan Judul disembunyikan
+jika tidak ada judul); header kartu share abu-abu menggantikan biru;
+latar kartu share glass tembus pandang; Quicklaunch ke app yang tidak
+mendukung menerima teks membuka app biasa dan mengabaikan teks.

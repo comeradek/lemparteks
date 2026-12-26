@@ -68,6 +68,7 @@ class MainActivity : Activity() {
 
     /** Teks/link asli dari share. Input mulai kosong; tombol Gunakan Link mengisinya. */
     private var sharedOriginalText: String = ""
+    private var sharedTitle: String = ""
     private var opening: Boolean = false
 
     // Draft form edit, supaya tidak hilang saat pindah ke layar konfirmasi.
@@ -125,6 +126,8 @@ class MainActivity : Activity() {
                 intent?.action == ACTION_SHORTCUT_CARD)
         sharedOriginalText = savedInstanceState?.getString(KEY_SHARED_ORIGINAL)
             ?: shared ?: ""
+        sharedTitle = savedInstanceState?.getString(KEY_SHARED_TITLE)
+            ?: intent?.getStringExtra(Intent.EXTRA_SUBJECT)?.trim() ?: ""
         // Share biasa: default kosong, link hanya dipakai jika Gunakan Link ditekan.
         // Seleksi teks: teks terpilih langsung terisi dan bisa diedit.
         inputText = savedInstanceState?.getString(KEY_TEXT)
@@ -158,6 +161,7 @@ class MainActivity : Activity() {
             processTextMode = intent.action == Intent.ACTION_PROCESS_TEXT
             shortcutMode = intent.action == ACTION_SHORTCUT_CARD
             sharedOriginalText = intentText(intent) ?: ""
+            sharedTitle = intent.getStringExtra(Intent.EXTRA_SUBJECT)?.trim() ?: ""
             inputText = if (processTextMode) sharedOriginalText
                 else TemplateEngine.shareInitialText(sharedOriginalText)
             shareMode = true
@@ -175,6 +179,7 @@ class MainActivity : Activity() {
         outState.putBoolean(KEY_PROCESS_TEXT, processTextMode)
         outState.putBoolean(KEY_SHORTCUT, shortcutMode)
         outState.putString(KEY_SHARED_ORIGINAL, sharedOriginalText)
+        outState.putString(KEY_SHARED_TITLE, sharedTitle)
     }
 
     @Deprecated("Deprecated in Java")
@@ -349,8 +354,12 @@ class MainActivity : Activity() {
         val root = screenRoot(backgroundColor = scrim)
         val cardView = cardLayout(padding = 16, solid = true).apply {
             elevation = dp(8).toFloat()
+            background = rounded(
+                Color.argb(228, Color.red(card), Color.green(card), Color.blue(card)),
+                20, outline
+            )
         }
-        cardView.addView(gradientHeader("Lempar Teks", "", compact = true))
+        cardView.addView(gradientHeader("Lempar Teks", "", compact = true, gray = true))
 
         val input = EditText(this).apply {
             setText(inputText)
@@ -382,6 +391,14 @@ class MainActivity : Activity() {
         if (!processTextMode && !shareTextOnly) {
             val tools = row()
             val sharedUrl = TemplateEngine.extractFirstUrl(sharedOriginalText)
+            if (sharedTitle.isNotBlank()) {
+                tools.addView(secondaryButton("Gunakan Judul") {
+                    inputText = sharedTitle
+                    input.setText(inputText)
+                    input.setSelection(input.text.length)
+                }.apply { minimumHeight = dp(38); textSize = 13f },
+                    weightParams(rightMargin = 8))
+            }
             if (sharedUrl != null) {
                 tools.addView(secondaryButton("Gunakan Link") {
                     // Isi input dengan link dari teks share, jika user memang ingin linknya.
@@ -391,7 +408,7 @@ class MainActivity : Activity() {
                 }.apply { minimumHeight = dp(38); textSize = 13f },
                     weightParams(rightMargin = 8))
             }
-            tools.addView(dangerButton("Hapus Teks") {
+            tools.addView(dangerButton("Hapus") {
                 inputText = ""
                 input.setText("")
             }.apply { minimumHeight = dp(38); textSize = 13f }, weightParams())
@@ -607,7 +624,7 @@ class MainActivity : Activity() {
         content.addView(listCard, topParams(8))
 
         content.addView(
-            bodyText("Versi 2.5", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 2.6", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 
@@ -657,7 +674,28 @@ class MainActivity : Activity() {
                     putExtra(Intent.EXTRA_TEXT, inputText)
                     setPackage(pkg)
                 }
-                startActivity(send)
+                val supported = try {
+                    packageManager.resolveActivity(send, 0) != null
+                } catch (t: Throwable) {
+                    false
+                }
+                var sent = false
+                if (supported) {
+                    try {
+                        startActivity(send)
+                        sent = true
+                    } catch (t: Throwable) {
+                        // Ditolak: buka biasa di bawah, teks diabaikan.
+                    }
+                }
+                if (!sent) {
+                    val launch = packageManager.getLaunchIntentForPackage(pkg)
+                    if (launch == null) {
+                        toast("Aplikasi \"${action.name}\" tidak terpasang.")
+                        return
+                    }
+                    startActivity(launch)
+                }
             } else {
                 val launch = packageManager.getLaunchIntentForPackage(pkg)
                 if (launch == null) {
@@ -1230,9 +1268,11 @@ class MainActivity : Activity() {
         }
 
     /** Header halaman dengan aksen gradasi lembut. */
-    private fun gradientHeader(title: String, subtitle: String, compact: Boolean = false): View =
+    private fun gradientHeader(
+        title: String, subtitle: String, compact: Boolean = false, gray: Boolean = false
+    ): View =
         column().apply {
-            background = gradient(18)
+            background = if (gray) rounded(rgb(107, 114, 128), 18) else gradient(18)
             setPadding(dp(18), dp(if (compact) 9 else 16), dp(18), dp(if (compact) 9 else 16))
             addView(TextView(this@MainActivity).apply {
                 text = title
@@ -1576,6 +1616,7 @@ class MainActivity : Activity() {
         private const val KEY_PROCESS_TEXT = "process_text_mode"
         private const val KEY_SHORTCUT = "shortcut_mode"
         private const val KEY_SHARED_ORIGINAL = "shared_original"
+        private const val KEY_SHARED_TITLE = "shared_title"
         private const val PREFS = "lemparteks_prefs"
         private const val KEY_CRASH = "crash_log"
 
