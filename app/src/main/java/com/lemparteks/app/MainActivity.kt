@@ -387,13 +387,13 @@ class MainActivity : Activity() {
             background = gradientOf(
                 intArrayOf(rgb(23, 29, 36), rgb(61, 70, 82)), 999
             )
-            setPadding(dp(12), dp(8), dp(14), dp(8))
+            setPadding(dp(6), dp(8), dp(14), dp(8))
             isClickable = true
         }
         cardView.addView(labelPill, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { leftMargin = dp(2) })
+        ).apply { leftMargin = dp(8) })
 
         val input = EditText(this).apply {
             setText(inputText)
@@ -723,7 +723,7 @@ class MainActivity : Activity() {
         )
 
         content.addView(
-            bodyText("Versi 3.5", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 3.6", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 
@@ -1594,6 +1594,18 @@ class MainActivity : Activity() {
         LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setBackgroundColor(backgroundColor ?: bg)
+        if (backgroundColor == null) {
+            window.setBackgroundDrawable(
+                android.graphics.drawable.ColorDrawable(bg)
+            )
+            window.clearFlags(
+                android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND
+            )
+        } else {
+            window.setBackgroundDrawable(
+                android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+            )
+        }
         if (fullBleed) setPadding(0, 0, 0, dp(12))
         else setPadding(dp(16), dp(12), dp(16), dp(12))
         setOnApplyWindowInsetsListener { view, insets ->
@@ -1843,13 +1855,14 @@ class MainActivity : Activity() {
     /** Tile ikon membulat berisi emoji / inisial aksi. */
     private fun iconTile(icon: String, sizeDp: Int, fill: Int? = null): TextView =
         TextView(this).apply {
-        text = icon
+        text = if (icon.startsWith("\u25B6")) "\u25B6" else icon
         gravity = Gravity.CENTER
-        setTextColor(if (icon.startsWith("\u25B6")) Color.WHITE else fg)
+        includeFontPadding = false
+        setTextColor(if (icon.startsWith("\u25B6")) rgb(255, 0, 0) else fg)
         background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(
-                if (icon.startsWith("\u25B6")) rgb(255, 0, 0) else (fill ?: tile)
+                if (icon.startsWith("\u25B6")) Color.WHITE else (fill ?: tile)
             )
         }
         textSize = if (icon.length <= 2 && icon.all { it.isLetterOrDigit() }) sizeDp * 0.44f else sizeDp * 0.78f
@@ -1862,13 +1875,14 @@ class MainActivity : Activity() {
 
     private fun iconTileButton(icon: String, sizeDp: Int): Button =
         Button(this).apply {
-            text = icon
+            text = if (icon.startsWith("\u25B6")) "\u25B6" else icon
             isAllCaps = false
             textSize = sizeDp * 0.55f
-            setTextColor(if (icon.startsWith("\u25B6")) Color.WHITE else fg)
+            includeFontPadding = false
+            setTextColor(if (icon.startsWith("\u25B6")) rgb(255, 0, 0) else fg)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(if (icon.startsWith("\u25B6")) rgb(255, 0, 0) else tile)
+                setColor(if (icon.startsWith("\u25B6")) Color.WHITE else tile)
             }
             minWidth = 0
             minimumWidth = dp(sizeDp)

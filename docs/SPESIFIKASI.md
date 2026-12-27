@@ -294,3 +294,7 @@ ke kiri dengan lingkaran.
 Pembaruan v3.5: header lengkung sudut bawah kiri, urutan per
 kelompok, pil masuk teks sejajar, ikon lingkaran YouTube merah
 roket dasar tambah berita/makanan/travel.
+
+Pembaruan v3.6: pil lebih menjorok, YouTube segitiga merah
+lingkaran putih di semua tempat, ikon center, jendela opak
+di layar app penuh.
