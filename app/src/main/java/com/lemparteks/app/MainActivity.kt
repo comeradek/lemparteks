@@ -275,7 +275,7 @@ class MainActivity : Activity() {
             window.decorView.systemUiVisibility and
                 View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
         root.addView(bigHeader(
-            "Lempar Teks", "Tempel teks, lempar ke mana saja.", null, ""
+            "Lempar Teks", "Teksnya di sini, tujuannya di sana", null, "", mono = true
         ))
 
         crashCard()?.let { content.addView(it, topParams(14)) }
@@ -299,10 +299,22 @@ class MainActivity : Activity() {
         content.addView(inputCard, topParams(14))
 
         val tools = row()
-        tools.addView(secondaryButton("Bersihkan Link") {
-            inputText = TemplateEngine.cleanLinks(input.text.toString())
-            input.setText(inputText)
-            input.setSelection(input.text.length)
+        tools.addView(secondaryButton("Tempel") {
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE)
+                as ClipboardManager
+            val clip = clipboard.primaryClip
+            val pasted = if (clip != null && clip.itemCount > 0) {
+                clip.getItemAt(0).coerceToText(this)?.toString() ?: ""
+            } else {
+                ""
+            }
+            if (pasted.isEmpty()) {
+                toast("Clipboard kosong.")
+            } else {
+                inputText = pasted
+                input.setText(inputText)
+                input.setSelection(input.text.length)
+            }
         }.apply { minimumHeight = dp(38); textSize = 13f },
             weightParams(rightMargin = 10))
         tools.addView(dangerButton("Hapus Teks") {
@@ -366,7 +378,13 @@ class MainActivity : Activity() {
                 intArrayOf(rgb(61, 70, 82), rgb(122, 134, 148)), 20
             )
         }
-        cardView.addView(gradientHeader("Lempar Teks", "", compact = true, gray = true))
+        cardView.addView(TextView(this).apply {
+            text = "LEMPAR TEKS"
+            textSize = 13f
+            letterSpacing = 0.12f
+            setTextColor(Color.argb(220, 255, 255, 255))
+            setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+        })
 
         val input = EditText(this).apply {
             setText(inputText)
@@ -467,8 +485,8 @@ class MainActivity : Activity() {
         for (action in actions) {
             val tileView = row().apply {
                 background = gradientOf(tileColors(action), 20)
-                setPadding(dp(10), dp(8), dp(10), dp(8))
-                minimumHeight = dp(64)
+                setPadding(dp(8), dp(6), dp(8), dp(6))
+                minimumHeight = dp(52)
                 isClickable = true
                 setOnClickListener {
                     try {
@@ -489,7 +507,7 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            tileView.addView(actionIconView(action, 48), fixedParams(48, 48))
+            tileView.addView(actionIconView(action, 40), fixedParams(40, 40))
             val texts = column()
             texts.addView(bodyText(action.name, Color.WHITE, 14f).apply {
                 setTypeface(Typeface.DEFAULT, Typeface.BOLD)
@@ -506,6 +524,44 @@ class MainActivity : Activity() {
             })
         }
         return grid
+    }
+
+    /** Toggle gambar sendiri: jalur solid, tidak buram. */
+    private fun customToggle(initial: Boolean, onChange: (Boolean) -> Unit): View {
+        var checked = initial
+        val thumb = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.WHITE)
+            }
+        }
+        val track = FrameLayout(this).apply {
+            isClickable = true
+            contentDescription = "Aktifkan aksi"
+        }
+        fun renderToggle() {
+            track.background = rounded(
+                if (checked) rgb(1, 51, 123) else rgb(122, 134, 148), 999
+            )
+            track.removeAllViews()
+            track.addView(thumb, FrameLayout.LayoutParams(dp(26), dp(26)).apply {
+                gravity = Gravity.CENTER_VERTICAL or
+                    if (checked) Gravity.END else Gravity.START
+                leftMargin = dp(3); rightMargin = dp(3)
+            })
+        }
+        track.setOnClickListener {
+            try {
+                checked = !checked
+                renderToggle()
+                onChange(checked)
+            } catch (t: Throwable) {
+                toast("Terjadi kesalahan: ${t.javaClass.simpleName}: ${t.message}")
+            }
+        }
+        renderToggle()
+        track.layoutParams = LinearLayout.LayoutParams(dp(54), dp(32))
+        return track
     }
 
     /** Baris aksi: tile ikon, nama, subjudul, kontrol opsional, toggle opsional. */
@@ -557,35 +613,15 @@ class MainActivity : Activity() {
                 isEnabled = index < total - 1
                 alpha = if (index < total - 1) 1f else 0.3f
             }, fixedParams(36, 36).apply { leftMargin = dp(4) })
-            val toggle = Switch(this).apply {
-                isChecked = action.enabled
-                showText = false
-                thumbTintList = ColorStateList(
-                    arrayOf(
-                        intArrayOf(android.R.attr.state_checked),
-                        intArrayOf()
-                    ),
-                    intArrayOf(Color.WHITE, Color.WHITE)
-                )
-                trackTintList = ColorStateList(
-                    arrayOf(
-                        intArrayOf(android.R.attr.state_checked),
-                        intArrayOf()
-                    ),
-                    intArrayOf(rgb(1, 51, 123), rgb(122, 134, 148))
-                )
-                setOnCheckedChangeListener { _, checked ->
-                    try {
-                        store.setEnabled(action.id, checked)
-                    } catch (t: Throwable) {
-                        toast("Gagal mengubah aksi: ${t.message}")
-                    }
+            val toggle = customToggle(action.enabled) { checked ->
+                try {
+                    store.setEnabled(action.id, checked)
+                } catch (t: Throwable) {
+                    toast("Gagal mengubah aksi: ${t.message}")
                 }
             }
-            rowView.addView(toggle, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { leftMargin = dp(10) })
+            rowView.addView(toggle, LinearLayout.LayoutParams(dp(54), dp(32))
+                .apply { leftMargin = dp(10) })
         }
 
         if (onClick != null) {
@@ -616,37 +652,53 @@ class MainActivity : Activity() {
         root.addView(bigHeader(
             "Pengaturan", "", null, ""
         ))
-        content.addView(
-            sectionLabel("Open in Actions").apply { textSize = 14f },
-            topParams(14)
+        val actions = store.list()
+        fun sectionCard(
+            title: String, subtitle: String, group: List<CustomAction>,
+            emptyText: String, button: Button
+        ) {
+            content.addView(
+                bodyText(title, fg, 17f).apply {
+                    setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+                }, topParams(16)
+            )
+            content.addView(bodyText(subtitle, muted, 13f), topParams(2))
+            val card = cardLayout()
+            if (group.isEmpty()) {
+                card.addView(bodyText(emptyText, muted, 14f), topParams(12))
+            }
+            group.forEachIndexed { index, action ->
+                if (index > 0) card.addView(divider())
+                card.addView(actionRow(
+                    action, showControls = true,
+                    index = actions.indexOf(action), total = actions.size
+                ))
+            }
+            card.addView(button, topParams(14))
+            card.elevation = dp(2).toFloat()
+            content.addView(card, topParams(10))
+        }
+        sectionCard(
+            "Open in Actions", "Melempar teks ke tujuan lewat template URL",
+            actions.filter { !it.isQuicklaunch }, "Belum ada aksi.",
+            primaryButton("Buat Custom Action") {
+                editingId = -1L
+                clearDraft()
+                screen = SCREEN_EDIT
+                render()
+            }
+        )
+        sectionCard(
+            "Quicklaunch", "Membuka aplikasi langsung, tanpa teks",
+            actions.filter { it.isQuicklaunch }, "Belum ada Quicklaunch.",
+            secondaryButton("Tambah Quicklaunch") {
+                screen = SCREEN_PICK_APP
+                render()
+            }
         )
 
-        // --- Open in Actions ---
-        val actions = store.list()
-
-        val listCard = cardLayout()
-        if (actions.isEmpty()) {
-            listCard.addView(bodyText("Belum ada aksi.", muted, 14f), topParams(12))
-        }
-        actions.forEachIndexed { index, action ->
-            if (index > 0) listCard.addView(divider())
-            listCard.addView(actionRow(action, showControls = true, index = index, total = actions.size))
-        }
-        listCard.addView(primaryButton("Buat Custom Action") {
-            editingId = -1L
-            clearDraft()
-            screen = SCREEN_EDIT
-            render()
-        }, topParams(14))
-        listCard.addView(secondaryButton("Tambah Quicklaunch") {
-            screen = SCREEN_PICK_APP
-            render()
-        }, topParams(8))
-        listCard.elevation = dp(2).toFloat()
-        content.addView(listCard, topParams(14))
-
         content.addView(
-            bodyText("Versi 3.1", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 3.2", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 
@@ -795,16 +847,16 @@ class MainActivity : Activity() {
 
     /** Edit Quicklaunch: ganti nama atau hapus. */
     private fun showEditQuicklaunch(existing: CustomAction) {
-        val root = screenRoot()
-        val content = column()
-        val header = row()
-        header.addView(drawableIconButton(R.drawable.ic_arrow_back, "Kembali") {
-            screen = SCREEN_SETTINGS; render()
-        }, fixedParams(42, 42))
-        header.addView(
-            titleText("Edit Quicklaunch", 22f), weightParams(leftMargin = 12)
-        )
-        content.addView(header)
+        val root = screenRoot(fullBleed = true)
+        val content = column().apply { setPadding(dp(16), 0, dp(16), 0) }
+        window.statusBarColor = rgb(1, 42, 102)
+        window.decorView.systemUiVisibility =
+            window.decorView.systemUiVisibility and
+                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+        root.addView(bigHeader(
+            "Edit Quicklaunch", "", R.drawable.ic_arrow_back, "Kembali",
+            onIcon = { screen = SCREEN_SETTINGS; render() }, iconFirst = true
+        ))
 
         content.addView(sectionLabel("Nama"), topParams(12))
         val nameCard = cardLayout()
@@ -820,7 +872,11 @@ class MainActivity : Activity() {
         nameCard.addView(nameRow)
         content.addView(nameCard, topParams(8))
 
-        content.addView(primaryButton("Simpan") {
+        val saveRow = row()
+        saveRow.addView(secondaryButton("Batal") {
+            screen = SCREEN_SETTINGS; render()
+        }, weightParams(rightMargin = 10))
+        saveRow.addView(primaryButton("Simpan") {
             val name = nameField.text.toString().trim()
             if (name.isEmpty()) {
                 toast("Nama tidak boleh kosong.")
@@ -830,10 +886,8 @@ class MainActivity : Activity() {
                 screen = SCREEN_SETTINGS
                 render()
             }
-        }, topParams(14))
-        content.addView(secondaryButton("Batal") {
-            screen = SCREEN_SETTINGS; render()
-        }, topParams(8))
+        }, weightParams())
+        content.addView(saveRow, topParams(14))
         content.addView(dangerButton("Hapus Quicklaunch") {
             store.delete(existing.id)
             toast("Quicklaunch \"${existing.name}\" dihapus.")
@@ -862,18 +916,18 @@ class MainActivity : Activity() {
             return
         }
 
-        val root = screenRoot()
-        val content = column()
-
-        val header = row()
-        header.addView(drawableIconButton(R.drawable.ic_arrow_back, "Kembali") {
-            clearDraft(); screen = SCREEN_SETTINGS; render()
-        }, fixedParams(42, 42))
-        header.addView(
-            titleText(if (existing == null) "Aksi Baru" else "Edit Aksi", 22f),
-            weightParams(leftMargin = 12)
-        )
-        content.addView(header)
+        val root = screenRoot(fullBleed = true)
+        val content = column().apply { setPadding(dp(16), 0, dp(16), 0) }
+        window.statusBarColor = rgb(1, 42, 102)
+        window.decorView.systemUiVisibility =
+            window.decorView.systemUiVisibility and
+                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+        root.addView(bigHeader(
+            if (existing == null) "Aksi Baru" else "Edit Aksi", "",
+            R.drawable.ic_arrow_back, "Kembali",
+            onIcon = { clearDraft(); screen = SCREEN_SETTINGS; render() },
+            iconFirst = true
+        ))
 
         // --- Nama ---
         content.addView(sectionLabel("Nama"), topParams(12))
@@ -916,6 +970,10 @@ class MainActivity : Activity() {
         nameColumn.addView(divider())
         nameRow.addView(nameColumn, weightParams(leftMargin = 14))
         nameCard.addView(nameRow)
+        nameCard.addView(
+            bodyText("Ketuk ikon untuk memilih dari grid.", muted, 12f),
+            topParams(8)
+        )
         nameCard.addView(emojiGrid, topParams(8))
         content.addView(nameCard, topParams(8))
 
@@ -1027,7 +1085,13 @@ class MainActivity : Activity() {
             }
         }, topParams(4))
 
-        content.addView(primaryButton("Simpan") {
+        val saveRow = row()
+        saveRow.addView(secondaryButton("Batal") {
+            clearDraft()
+            screen = SCREEN_SETTINGS
+            render()
+        }, weightParams(rightMargin = 10))
+        saveRow.addView(primaryButton("Simpan") {
             val name = nameField.text.toString().trim()
             val template = templateField.text.toString().trim()
             val fallback = fallbackField.text.toString().trim()
@@ -1055,13 +1119,8 @@ class MainActivity : Activity() {
             toast("Aksi \"$name\" disimpan.")
             screen = SCREEN_SETTINGS
             render()
-        }, topParams(10))
-
-        content.addView(secondaryButton("Batal") {
-            clearDraft()
-            screen = SCREEN_SETTINGS
-            render()
-        }, topParams(10))
+        }, weightParams())
+        content.addView(saveRow, topParams(10))
 
         if (existing != null && existing.defaultKey == null) {
             content.addView(dangerButton("Hapus Aksi") {
@@ -1267,12 +1326,14 @@ class MainActivity : Activity() {
         return when {
             "instagram" in key -> intArrayOf(
                 rgb(46, 49, 146), rgb(123, 31, 162), rgb(214, 41, 118),
-                rgb(250, 126, 30), rgb(254, 218, 117)
+                rgb(232, 106, 42)
             )
-            "brave" in key -> pair(rgb(194, 46, 5), rgb(255, 162, 94))
+            "brave" in key -> pair(rgb(194, 46, 5), rgb(232, 106, 42))
+            "youtube music" in key || "music.youtube" in key ->
+                pair(rgb(74, 0, 0), rgb(139, 0, 0))
             "youtube" in key || "youtu.be" in key ->
-                pair(rgb(158, 0, 0), rgb(255, 107, 107))
-            "google" in key -> pair(rgb(15, 63, 168), rgb(111, 168, 247))
+                pair(rgb(158, 0, 0), rgb(214, 58, 58))
+            "google" in key -> pair(rgb(15, 63, 168), rgb(66, 133, 244))
             "whatsapp" in key -> pair(rgb(7, 94, 64), rgb(37, 211, 102))
             "telegram" in key -> pair(rgb(0, 105, 160), rgb(64, 184, 237))
             "shopee" in key -> pair(rgb(194, 65, 0), rgb(255, 140, 66))
@@ -1380,7 +1441,8 @@ class MainActivity : Activity() {
     /** Header besar biru ikon app dengan lingkaran dekorasi dan tombol tonal. */
     private fun bigHeader(
         title: String, subtitle: String, iconRes: Int?, iconDescription: String,
-        onIcon: (() -> Unit)? = null, iconFirst: Boolean = false
+        onIcon: (() -> Unit)? = null, iconFirst: Boolean = false,
+        mono: Boolean = false
     ): View = FrameLayout(this).apply {
         background = WaveDrawable()
         fun circle(sizeDp: Int, alpha: Int, gravity: Int, right: Int, top: Int, bottom: Int) {
@@ -1398,19 +1460,20 @@ class MainActivity : Activity() {
         val texts = column()
         texts.addView(TextView(this@MainActivity).apply {
             text = title; textSize = 22f; setTextColor(Color.WHITE)
-            setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+            setTypeface(
+                if (mono) Typeface.MONOSPACE else Typeface.DEFAULT, Typeface.BOLD
+            )
         })
         if (subtitle.isNotBlank()) {
-            texts.addView(bodyText(subtitle, Color.argb(225, 255, 255, 255), 12f), topParams(3))
+            texts.addView(bodyText(subtitle, Color.argb(225, 255, 255, 255), 12f).apply {
+                if (mono) setTypeface(Typeface.MONOSPACE, Typeface.NORMAL)
+            }, topParams(3))
         }
         val iconView = if (iconRes != null && onIcon != null) {
             ImageButton(this@MainActivity).apply {
-                setImageResource(iconRes); setColorFilter(Color.WHITE)
+                setImageResource(iconRes); setColorFilter(rgb(1, 51, 123))
                 contentDescription = iconDescription
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(Color.argb(52, 255, 255, 255))
-                }
+                background = rounded(Color.WHITE, 14)
                 scaleType = ImageView.ScaleType.CENTER_INSIDE
                 setPadding(dp(10), dp(10), dp(10), dp(10))
                 setOnClickListener {
@@ -1569,9 +1632,8 @@ class MainActivity : Activity() {
         }
 
     private fun sectionLabel(text: String): TextView =
-        bodyText(text, muted, 12f).apply {
+        bodyText(text, fg, 15f).apply {
             setTypeface(Typeface.DEFAULT, Typeface.BOLD)
-            letterSpacing = 0.08f
         }
 
     private fun divider(): View = View(this).apply {

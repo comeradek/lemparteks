@@ -274,3 +274,11 @@ kanan, kotak ikon abu tetap, teks putih), header dan background
 kartu share solid abu gelap gradasi bukan glass, tombol konsisten
 (utama gradasi biru, sekunder abu solid, hapus merah gelap, semua
 font putih), Open in Actions jadi label bagian, toggle diperkuat.
+
+Pembaruan v3.2: tile ringkas, YouTube Music merah gelap, gradasi
+kanan dikurangi, header share label kapital, toggle solid buatan
+sendiri, kartu Pengaturan terpisah dengan label tegas dan subtitle
+fungsi (urutan grid tetap campur), subtitle Dashboard baru, pil
+Tempel, judul/subtitle Dashboard monospace, header Aksi Baru/Edit
+gelombang dengan back kotak putih, info ketuk ikon di kartu Nama,
+Batal kiri Simpan kanan satu baris.
