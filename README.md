@@ -1,32 +1,36 @@
 # Lempar Teks
 
-Aplikasi Android sederhana dan sangat ringan untuk melempar teks ke tujuan
-yang ditentukan sendiri oleh user melalui Custom Action.
+Aplikasi Android ringan untuk melempar teks ke tujuan yang ditentukan
+sendiri oleh pengguna.
 
-- Nama aplikasi: **Lempar Teks**
-- Application ID: `com.lemparteks.app`
-- Dua halaman saja: **Dashboard** dan **Pengaturan** (ikon gear)
-- UI Mono Kotak: hitam-putih, monospace, sudut kotak
-- Action bawaan hanya **Google**. Marketplace dan tujuan lain ditambah
-  sendiri oleh user sebagai Custom Action.
-- Lokal sepenuhnya: tanpa akun, tanpa server, tanpa izin khusus,
-  tanpa akses internet dari aplikasinya sendiri.
-- Target APK rilis di bawah 2 MB.
+## Ringkasan Fitur
 
-Spesifikasi lengkap ada di [`docs/SPESIFIKASI.md`](docs/SPESIFIKASI.md).
+- **Custom Action** — buka URL atau deep link dari template buatan
+  pengguna. Google dan YouTube tersedia sebagai bawaan dan dapat diubah.
+- **Quicklaunch** — buka aplikasi terpasang langsung dari tile.
+- **Kartu share** — bagikan teks dari aplikasi lain, ketik atau edit,
+  lalu ketuk tujuan. Tanpa langkah tambahan.
+- **Seleksi teks dan shortcut** — kirim teks terpilih langsung ke
+  Lempar Teks, atau buka kartu lempar dari shortcut tekan lama ikon.
+- **Ringan dan lokal** — tanpa akun, tanpa server, tanpa izin khusus,
+  dan aplikasi tidak mengakses internet sendiri.
 
-## Cara pakai
+## Cara Pakai
 
-1. Ketik atau tempel teks di Dashboard, atau bagikan teks dari aplikasi
-   lain lewat Sharesheet / menu seleksi teks.
-2. Tekan **GO**.
-3. Pilih Action tujuan. Lempar Teks mengganti placeholder pada template
-   lalu membuka URL/deep link-nya.
+1. Ketik atau tempel teks di Dashboard, atau bagikan teks dari
+   aplikasi lain ke Lempar Teks.
+2. Ketuk Custom Action untuk membuka tujuan dengan teks tersebut,
+   atau ketuk Quicklaunch untuk membuka aplikasi.
+3. Atur Custom Action dan Quicklaunch di halaman Pengaturan:
+   tambah, edit, urutkan, aktifkan, atau nonaktifkan.
 
-Contoh template Custom Action:
+Mengetuk Custom Action tanpa teks akan membuka halaman utama tujuan.
+
+## Contoh Template
 
 ```text
 Google     https://www.google.com/search?q={encoded}
+YouTube    https://www.youtube.com/results?search_query={encoded}
 Shopee     https://shopee.co.id/search?keyword={encoded}
 Tokopedia  https://www.tokopedia.com/search?st=product&q={encoded}
 Lazada     https://www.lazada.co.id/catalog/?q={encoded}
@@ -34,43 +38,5 @@ Deep link  contohapp://search?q={encoded}
 ```
 
 Placeholder yang tersedia: `{query}`, `{encoded}`, `{slug}`,
-`{lowercase}`, `{uppercase}`, `{firstword}`. Gunakan `{encoded}` untuk
-kata pencarian supaya karakter seperti `&`, `?`, `#`, dan spasi aman.
-
-Skema berbahaya seperti `intent://`, `file://`, `content://`, dan
-`javascript:` diblokir. Deep link skema custom tetap berfungsi, dengan
-konfirmasi sekali per Action.
-
-## Build dengan GitHub CI
-
-Setiap push ke branch `main` menjalankan workflow
-[`.github/workflows/build.yml`](.github/workflows/build.yml):
-
-```text
-push ke main -> unit test -> assembleDebug + assembleRelease -> artifact APK
-```
-
-Download hasilnya dari tab **Actions** di GitHub, bagian **Artifacts**:
-`lemparteks-debug-apk` untuk langsung diinstall dan dicoba, dan
-`lemparteks-release-unsigned-apk` untuk memeriksa ukuran hasil minify.
-
-## Build lokal
-
-Butuh JDK 17, Android SDK 35, dan Gradle 8.9.
-
-```bash
-gradle testDebugUnitTest assembleDebug
-```
-
-Repository ini tidak menyertakan Gradle Wrapper. Jika ingin memakainya,
-jalankan `gradle wrapper --gradle-version 8.9` sekali, lalu gunakan
-`./gradlew` seperti biasa. Di Android Studio, cukup buka folder ini
-sebagai project.
-
-## Teknologi
-
-- Kotlin, single-activity, Android Views bawaan framework
-- Tanpa Jetpack Compose, Material Components, AppCompat, atau library
-  pihak ketiga
-- SQLite bawaan Android untuk Action, SharedPreferences untuk pengaturan
-- minSdk 26, targetSdk 35
+`{lowercase}`, `{uppercase}`, dan `{firstword}`. Gunakan `{encoded}`
+untuk kata pencarian agar spasi dan karakter khusus aman di URL.
