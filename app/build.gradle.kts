@@ -11,8 +11,8 @@ android {
         applicationId = "com.lemparteks.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 31
-        versionName = "4.0"
+        versionCode = 32
+        versionName = "1.0.0.42"
     }
 
     buildTypes {
