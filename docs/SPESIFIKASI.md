@@ -290,3 +290,7 @@ input, Aksi Baru rapat satu layar.
 Pembaruan v3.4: pemilih Quicklaunch multi, pil label share
 monospace ketuk ke Dashboard, ikon tile penuh, header diagonal
 ke kiri dengan lingkaran.
+
+Pembaruan v3.5: header lengkung sudut bawah kiri, urutan per
+kelompok, pil masuk teks sejajar, ikon lingkaran YouTube merah
+roket dasar tambah berita/makanan/travel.

@@ -279,7 +279,9 @@ class ActionStore(context: Context) :
 
     /** Tukar urutan dengan tetangga. direction -1 naik, +1 turun. */
     fun move(id: Long, direction: Int) {
-        val actions = list()
+        val all = list()
+        val self = all.firstOrNull { it.id == id } ?: return
+        val actions = all.filter { it.isQuicklaunch == self.isQuicklaunch }
         val index = actions.indexOfFirst { it.id == id }
         if (index < 0) return
         val target = index + direction
@@ -293,8 +295,11 @@ class ActionStore(context: Context) :
             val reordered = actions.toMutableList()
             reordered[index] = b
             reordered[target] = a
+            val groupOrders = actions.map { it.sortOrder }.sorted()
             reordered.forEachIndexed { i, action ->
-                val values = ContentValues().apply { put("sort_order", i) }
+                val values = ContentValues().apply {
+                    put("sort_order", groupOrders[i])
+                }
                 db.update("actions", values, "id = ?", arrayOf(action.id.toString()))
             }
             db.setTransactionSuccessful()

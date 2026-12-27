@@ -387,13 +387,13 @@ class MainActivity : Activity() {
             background = gradientOf(
                 intArrayOf(rgb(23, 29, 36), rgb(61, 70, 82)), 999
             )
-            setPadding(dp(14), dp(8), dp(14), dp(8))
+            setPadding(dp(12), dp(8), dp(14), dp(8))
             isClickable = true
         }
         cardView.addView(labelPill, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
+        ).apply { leftMargin = dp(2) })
 
         val input = EditText(this).apply {
             setText(inputText)
@@ -489,6 +489,7 @@ class MainActivity : Activity() {
     private fun actionGrid(returnScreen: Int): View {
         val actions = try {
             store.list().filter { it.enabled }
+                .sortedWith(compareBy({ it.isQuicklaunch }, { it.sortOrder }))
         } catch (t: Throwable) {
             emptyList()
         }
@@ -722,7 +723,7 @@ class MainActivity : Activity() {
         )
 
         content.addView(
-            bodyText("Versi 3.4", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 3.5", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 
@@ -742,7 +743,10 @@ class MainActivity : Activity() {
                 val drawable = packageManager.getApplicationIcon(action.packageName)
                 return ImageView(this).apply {
                     setImageDrawable(drawable)
-                    background = rounded(tile, 16)
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(tile)
+                    }
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     setPadding(dp(2), dp(2), dp(2), dp(2))
                     minimumWidth = dp(sizeDp)
@@ -1001,7 +1005,7 @@ class MainActivity : Activity() {
         content.addView(sectionLabel("Nama"), topParams(10))
         val nameCard = cardLayout(padding = 12)
         val nameRow = row()
-        var selectedIcon = draftIcon ?: existing?.icon ?: "\uD83D\uDD17"
+        var selectedIcon = draftIcon ?: existing?.icon ?: "\uD83D\uDE80"
         val iconButtonView = iconTileButton(selectedIcon, 44)
         val emojiGrid = GridLayout(this).apply {
             columnCount = 5
@@ -1480,7 +1484,11 @@ class MainActivity : Activity() {
             path.moveTo(b.left.toFloat(), b.top.toFloat())
             path.lineTo(b.right.toFloat(), b.top.toFloat())
             path.lineTo(b.right.toFloat(), b.bottom.toFloat())
-            path.lineTo(b.left.toFloat(), b.bottom - dp(44).toFloat())
+            path.lineTo(b.left + dp(40).toFloat(), b.bottom.toFloat())
+            path.quadTo(
+                b.left.toFloat(), b.bottom.toFloat(),
+                b.left.toFloat(), b.bottom - dp(40).toFloat()
+            )
             path.close()
             canvas.drawPath(path, paint)
             paint.shader = null
@@ -1837,8 +1845,13 @@ class MainActivity : Activity() {
         TextView(this).apply {
         text = icon
         gravity = Gravity.CENTER
-        setTextColor(fg)
-        background = rounded(fill ?: tile, 12)
+        setTextColor(if (icon.startsWith("\u25B6")) Color.WHITE else fg)
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(
+                if (icon.startsWith("\u25B6")) rgb(255, 0, 0) else (fill ?: tile)
+            )
+        }
         textSize = if (icon.length <= 2 && icon.all { it.isLetterOrDigit() }) sizeDp * 0.44f else sizeDp * 0.78f
         if (icon.length <= 2 && icon.all { it.isLetterOrDigit() }) {
             setTypeface(Typeface.DEFAULT, Typeface.BOLD)
@@ -1852,8 +1865,11 @@ class MainActivity : Activity() {
             text = icon
             isAllCaps = false
             textSize = sizeDp * 0.55f
-            setTextColor(fg)
-            background = rounded(tile, 14)
+            setTextColor(if (icon.startsWith("\u25B6")) Color.WHITE else fg)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(if (icon.startsWith("\u25B6")) rgb(255, 0, 0) else tile)
+            }
             minWidth = 0
             minimumWidth = dp(sizeDp)
             minHeight = 0
@@ -1939,9 +1955,10 @@ class MainActivity : Activity() {
         private const val KEY_CRASH = "crash_log"
 
         private val EMOJI_CHOICES = listOf(
-            "\uD83D\uDD17", "\uD83C\uDF10", "\uD83D\uDD0E", "\uD83D\uDED2", "\u25B6\uFE0F",
+            "\uD83D\uDE80", "\uD83C\uDF10", "\uD83D\uDD0E", "\uD83D\uDED2", "\u25B6\uFE0F",
             "\uD83C\uDFAC", "\uD83C\uDFB5", "\uD83D\uDCAC", "\uD83D\uDDFA\uFE0F", "\uD83D\uDCDA",
-            "\u2B50", "\uD83E\uDD16", "\uD83D\uDCF1", "\uD83C\uDFAE", "\u2764\uFE0F"
+            "\u2B50", "\uD83E\uDD16", "\uD83D\uDCF1", "\uD83C\uDFAE", "\u2764\uFE0F",
+            "\uD83D\uDCF0", "\uD83C\uDF54", "\u2708\uFE0F"
         )
 
         private val PLACEHOLDER_LABELS = listOf(
