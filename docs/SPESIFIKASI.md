@@ -286,3 +286,7 @@ Batal kiri Simpan kanan satu baris.
 Pembaruan v3.3: pemilih Quicklaunch konsisten dan app terpilih
 dibedakan, Tambah Quicklaunch biru gradasi, grid segaris kolom
 input, Aksi Baru rapat satu layar.
+
+Pembaruan v3.4: pemilih Quicklaunch multi, pil label share
+monospace ketuk ke Dashboard, ikon tile penuh, header diagonal
+ke kiri dengan lingkaran.

@@ -378,13 +378,22 @@ class MainActivity : Activity() {
                 intArrayOf(rgb(61, 70, 82), rgb(122, 134, 148)), 20
             )
         }
-        cardView.addView(TextView(this).apply {
+        val labelPill = TextView(this).apply {
             text = "LEMPAR TEKS"
             textSize = 13f
             letterSpacing = 0.12f
-            setTextColor(Color.argb(220, 255, 255, 255))
-            setTypeface(Typeface.DEFAULT, Typeface.BOLD)
-        })
+            setTextColor(Color.WHITE)
+            setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
+            background = gradientOf(
+                intArrayOf(rgb(23, 29, 36), rgb(61, 70, 82)), 999
+            )
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            isClickable = true
+        }
+        cardView.addView(labelPill, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
 
         val input = EditText(this).apply {
             setText(inputText)
@@ -402,6 +411,18 @@ class MainActivity : Activity() {
             textSize = 16f
             minLines = 1
             maxLines = 5
+        }
+        labelPill.setOnClickListener {
+            try {
+                inputText = input.text.toString()
+                shareMode = false
+                processTextMode = false
+                shortcutMode = false
+                screen = SCREEN_DASHBOARD
+                render()
+            } catch (t: Throwable) {
+                toast("Gagal membuka Lempar Teks.")
+            }
         }
         if (sharedOriginalText.isBlank() && !processTextMode && !shortcutMode) {
             cardView.addView(
@@ -701,7 +722,7 @@ class MainActivity : Activity() {
         )
 
         content.addView(
-            bodyText("Versi 3.3", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 3.4", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 
@@ -722,8 +743,8 @@ class MainActivity : Activity() {
                 return ImageView(this).apply {
                     setImageDrawable(drawable)
                     background = rounded(tile, 16)
-                    scaleType = ImageView.ScaleType.CENTER_INSIDE
-                    setPadding(dp(6), dp(6), dp(6), dp(6))
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setPadding(dp(2), dp(2), dp(2), dp(2))
                     minimumWidth = dp(sizeDp)
                     minimumHeight = dp(sizeDp)
                 }
@@ -806,6 +827,18 @@ class MainActivity : Activity() {
             emptyList()
         }
 
+        val initiallySelected = store.list()
+            .filter { it.isQuicklaunch }
+            .mapNotNull { it.packageName }
+            .toSet()
+        val sessionAdded = mutableMapOf<String, Long>()
+        val doneButton = primaryButton("Selesai") {
+            screen = SCREEN_SETTINGS; render()
+        }
+        fun updateDone() {
+            doneButton.text = if (sessionAdded.isEmpty()) "Selesai"
+                else "Selesai (${sessionAdded.size} ditambah)"
+        }
         fun renderApps(query: String) {
             listColumn.removeAllViews()
             val shown = apps.filter {
@@ -816,25 +849,29 @@ class MainActivity : Activity() {
                     bodyText("Tidak ada aplikasi yang cocok.", muted, 14f), topParams(12)
                 )
             }
-            val selectedPackages = store.list()
-                .filter { it.isQuicklaunch }
-                .mapNotNull { it.packageName }
-                .toSet()
             for ((label, pkg) in shown) {
-                val alreadyAdded = pkg in selectedPackages
+                val wasSelected = pkg in initiallySelected
+                val justAdded = pkg in sessionAdded
+                val alreadyAdded = wasSelected || justAdded
                 val rowView = row().apply {
                     setPadding(0, dp(7), 0, dp(7))
                     alpha = if (alreadyAdded) 0.55f else 1f
-                    isClickable = !alreadyAdded
-                    if (!alreadyAdded) {
+                    isClickable = !wasSelected
+                    if (!wasSelected) {
                         setOnClickListener {
                             try {
-                                store.insertQuicklaunch(label, pkg)
-                                toast("Quicklaunch \"$label\" ditambahkan.")
-                                screen = SCREEN_SETTINGS
-                                render()
+                                val existingId = sessionAdded[pkg]
+                                if (existingId != null) {
+                                    store.delete(existingId)
+                                    sessionAdded.remove(pkg)
+                                } else {
+                                    sessionAdded[pkg] =
+                                        store.insertQuicklaunch(label, pkg)
+                                }
+                                updateDone()
+                                renderApps(search.text.toString())
                             } catch (t: Throwable) {
-                                toast("Gagal menambahkan: ${t.message}")
+                                toast("Gagal: ${t.message}")
                             }
                         }
                     }
@@ -870,6 +907,7 @@ class MainActivity : Activity() {
         }
         renderApps("")
         search.addTextChangedListener(simpleWatcher { renderApps(it) })
+        content.addView(doneButton, topParams(14))
 
         root.addView(scrollOf(content), fillParams())
         setContentView(root)
@@ -1441,11 +1479,8 @@ class MainActivity : Activity() {
             val path = android.graphics.Path()
             path.moveTo(b.left.toFloat(), b.top.toFloat())
             path.lineTo(b.right.toFloat(), b.top.toFloat())
-            path.lineTo(b.right.toFloat(), b.bottom - dp(28).toFloat())
-            path.quadTo(
-                b.centerX().toFloat(), b.bottom + dp(18).toFloat(),
-                b.left.toFloat(), b.bottom - dp(28).toFloat()
-            )
+            path.lineTo(b.right.toFloat(), b.bottom.toFloat())
+            path.lineTo(b.left.toFloat(), b.bottom - dp(44).toFloat())
             path.close()
             canvas.drawPath(path, paint)
             paint.shader = null
@@ -1804,7 +1839,7 @@ class MainActivity : Activity() {
         gravity = Gravity.CENTER
         setTextColor(fg)
         background = rounded(fill ?: tile, 12)
-        textSize = if (icon.length <= 2 && icon.all { it.isLetterOrDigit() }) sizeDp * 0.38f else sizeDp * 0.62f
+        textSize = if (icon.length <= 2 && icon.all { it.isLetterOrDigit() }) sizeDp * 0.44f else sizeDp * 0.78f
         if (icon.length <= 2 && icon.all { it.isLetterOrDigit() }) {
             setTypeface(Typeface.DEFAULT, Typeface.BOLD)
         }
