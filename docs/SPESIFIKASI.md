@@ -298,3 +298,6 @@ roket dasar tambah berita/makanan/travel.
 Pembaruan v3.6: pil lebih menjorok, YouTube segitiga merah
 lingkaran putih di semua tempat, ikon center, jendela opak
 di layar app penuh.
+
+Pembaruan v3.7: tanpa alas putih, YouTube persegi merah,
+grid ikon 6 kolom, label kotak membulat padding konsisten.
