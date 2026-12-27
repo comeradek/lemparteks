@@ -362,14 +362,9 @@ class MainActivity : Activity() {
         val root = screenRoot(backgroundColor = scrim)
         val cardView = cardLayout(padding = 16, solid = true).apply {
             elevation = dp(8).toFloat()
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(20).toFloat()
-                setColor(
-                    Color.argb(228, Color.red(card), Color.green(card), Color.blue(card))
-                )
-                setStroke(dp(1), borderColor)
-            }
+            background = gradientOf(
+                intArrayOf(rgb(61, 70, 82), rgb(122, 134, 148)), 20
+            )
         }
         cardView.addView(gradientHeader("Lempar Teks", "", compact = true, gray = true))
 
@@ -381,7 +376,9 @@ class MainActivity : Activity() {
             setTextColor(fg)
             textSize = 15f
             gravity = Gravity.TOP or Gravity.START
-            background = rounded(tile, 16)
+            background = gradientOf(
+                intArrayOf(rgb(220, 232, 247), Color.WHITE), 16
+            )
             setPadding(dp(14), dp(14), dp(14), dp(14))
             minimumHeight = dp(64)
             textSize = 16f
@@ -469,7 +466,7 @@ class MainActivity : Activity() {
         val grid = GridLayout(this).apply { columnCount = 2 }
         for (action in actions) {
             val tileView = row().apply {
-                background = solidCard(20)
+                background = gradientOf(tileColors(action), 20)
                 setPadding(dp(10), dp(8), dp(10), dp(8))
                 minimumHeight = dp(64)
                 isClickable = true
@@ -494,7 +491,7 @@ class MainActivity : Activity() {
             }
             tileView.addView(actionIconView(action, 48), fixedParams(48, 48))
             val texts = column()
-            texts.addView(bodyText(action.name, fg, 14f).apply {
+            texts.addView(bodyText(action.name, Color.WHITE, 14f).apply {
                 setTypeface(Typeface.DEFAULT, Typeface.BOLD)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
@@ -575,7 +572,7 @@ class MainActivity : Activity() {
                         intArrayOf(android.R.attr.state_checked),
                         intArrayOf()
                     ),
-                    intArrayOf(rgb(13, 84, 180), if (isNight) rgb(70, 80, 92) else rgb(196, 205, 216))
+                    intArrayOf(rgb(1, 51, 123), rgb(122, 134, 148))
                 )
                 setOnCheckedChangeListener { _, checked ->
                     try {
@@ -617,8 +614,12 @@ class MainActivity : Activity() {
             window.decorView.systemUiVisibility and
                 View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
         root.addView(bigHeader(
-            "Pengaturan", "Open in Actions", null, ""
+            "Pengaturan", "", null, ""
         ))
+        content.addView(
+            sectionLabel("Open in Actions").apply { textSize = 14f },
+            topParams(14)
+        )
 
         // --- Open in Actions ---
         val actions = store.list()
@@ -645,7 +646,7 @@ class MainActivity : Activity() {
         content.addView(listCard, topParams(14))
 
         content.addView(
-            bodyText("Versi 3.0", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 3.1", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 
@@ -1239,6 +1240,83 @@ class MainActivity : Activity() {
             setColor(fill)
         }
 
+    /** Gradasi kiri ke kanan, gelap di kiri terang di kanan. */
+    private fun gradientOf(colors: IntArray, radiusDp: Int): GradientDrawable =
+        GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, colors).apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(radiusDp).toFloat()
+        }
+
+    private fun shade(color: Int, factor: Float): Int = Color.rgb(
+        (Color.red(color) * factor).toInt().coerceIn(0, 255),
+        (Color.green(color) * factor).toInt().coerceIn(0, 255),
+        (Color.blue(color) * factor).toInt().coerceIn(0, 255)
+    )
+
+    private fun lighten(color: Int, amount: Float): Int = Color.rgb(
+        (Color.red(color) + (255 - Color.red(color)) * amount).toInt(),
+        (Color.green(color) + (255 - Color.green(color)) * amount).toInt(),
+        (Color.blue(color) + (255 - Color.blue(color)) * amount).toInt()
+    )
+
+    /** Warna tile mengikuti aplikasi yang dipilih. */
+    private fun tileColors(action: CustomAction): IntArray {
+        val key = ((action.packageName ?: "") + " " + action.name + " " +
+            action.template).lowercase()
+        fun pair(dark: Int, light: Int) = intArrayOf(dark, light)
+        return when {
+            "instagram" in key -> intArrayOf(
+                rgb(46, 49, 146), rgb(123, 31, 162), rgb(214, 41, 118),
+                rgb(250, 126, 30), rgb(254, 218, 117)
+            )
+            "brave" in key -> pair(rgb(194, 46, 5), rgb(255, 162, 94))
+            "youtube" in key || "youtu.be" in key ->
+                pair(rgb(158, 0, 0), rgb(255, 107, 107))
+            "google" in key -> pair(rgb(15, 63, 168), rgb(111, 168, 247))
+            "whatsapp" in key -> pair(rgb(7, 94, 64), rgb(37, 211, 102))
+            "telegram" in key -> pair(rgb(0, 105, 160), rgb(64, 184, 237))
+            "shopee" in key -> pair(rgb(194, 65, 0), rgb(255, 140, 66))
+            "tokopedia" in key -> pair(rgb(0, 128, 55), rgb(66, 199, 120))
+            "lazada" in key -> pair(rgb(10, 20, 120), rgb(70, 90, 220))
+            "tiktok" in key -> pair(rgb(10, 10, 14), rgb(90, 90, 105))
+            "facebook" in key -> pair(rgb(10, 70, 160), rgb(80, 150, 240))
+            "spotify" in key -> pair(rgb(10, 90, 45), rgb(30, 215, 96))
+            else -> {
+                val base = iconDominantColor(action) ?: primary
+                pair(shade(base, 0.55f), lighten(base, 0.35f))
+            }
+        }
+    }
+
+    /** Warna dominan ikon Quicklaunch, untuk tile aplikasi apa pun. */
+    private fun iconDominantColor(action: CustomAction): Int? {
+        val pkg = action.packageName ?: return null
+        return try {
+            val drawable = packageManager.getApplicationIcon(pkg)
+            val size = 24
+            val bitmap = android.graphics.Bitmap.createBitmap(
+                size, size, android.graphics.Bitmap.Config.ARGB_8888
+            )
+            val canvas = android.graphics.Canvas(bitmap)
+            drawable.setBounds(0, 0, size, size)
+            drawable.draw(canvas)
+            var r = 0L; var g = 0L; var b = 0L; var count = 0L
+            for (x in 0 until size) for (y in 0 until size) {
+                val pixel = bitmap.getPixel(x, y)
+                if (Color.alpha(pixel) < 200) continue
+                val max = maxOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel))
+                val min = minOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel))
+                if (max - min < 40) continue
+                r += Color.red(pixel); g += Color.green(pixel); b += Color.blue(pixel)
+                count++
+            }
+            if (count == 0L) null
+            else Color.rgb((r / count).toInt(), (g / count).toInt(), (b / count).toInt())
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
     /** Aksen gradasi lembut biru ke cyan. */
     private fun gradient(radiusDp: Int): GradientDrawable =
         GradientDrawable(
@@ -1358,7 +1436,9 @@ class MainActivity : Activity() {
         title: String, subtitle: String, compact: Boolean = false, gray: Boolean = false
     ): View =
         column().apply {
-            background = if (gray) rounded(rgb(107, 114, 128), 18) else gradient(18)
+            background = if (gray) gradientOf(
+                intArrayOf(rgb(23, 29, 36), rgb(61, 70, 82)), 18
+            ) else gradient(18)
             setPadding(dp(18), dp(if (compact) 9 else 16), dp(18), dp(if (compact) 9 else 16))
             addView(TextView(this@MainActivity).apply {
                 text = title
@@ -1524,26 +1604,26 @@ class MainActivity : Activity() {
             minimumHeight = dp(52)
             setTextColor(Color.WHITE)
             setTypeface(Typeface.DEFAULT, Typeface.BOLD)
-            background = gradient(16)
+            background = gradientOf(
+                intArrayOf(rgb(1, 51, 123), rgb(46, 124, 214)), 16
+            )
             setPadding(dp(16), dp(10), dp(16), dp(10))
         }
 
     private fun secondaryButton(label: String, onClick: () -> Unit): Button =
         baseButton(label, onClick).apply {
-            setTextColor(fg)
+            setTextColor(Color.WHITE)
             setTypeface(Typeface.DEFAULT, Typeface.BOLD)
-            background = rounded(secondary, 16)
+            background = rounded(rgb(92, 104, 117), 16)
             setPadding(dp(16), dp(10), dp(16), dp(10))
         }
 
     /** Tombol hapus: aksen background merah muda, teks merah. */
     private fun dangerButton(label: String, onClick: () -> Unit): Button =
         baseButton(label, onClick).apply {
-            setTextColor(if (isNight) rgb(255, 138, 128) else danger)
+            setTextColor(Color.WHITE)
             setTypeface(Typeface.DEFAULT, Typeface.BOLD)
-            background = rounded(
-                if (isNight) rgb(74, 28, 28) else rgb(253, 232, 232), 16
-            )
+            background = rounded(rgb(139, 0, 0), 16)
             setPadding(dp(16), dp(10), dp(16), dp(10))
         }
 

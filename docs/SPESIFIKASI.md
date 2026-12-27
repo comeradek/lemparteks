@@ -268,3 +268,9 @@ Pembaruan v2.9: header benar-benar penuh sampai bar notifikasi
 (full-bleed tanpa padding root), glass kartu share dikembalikan
 semula, aksen putih navigasi bawah dibuang kembali transparan
 berbingkai seperti sebelumnya.
+
+Pembaruan v3.1: tile gradasi warna aplikasi (gelap kiri terang
+kanan, kotak ikon abu tetap, teks putih), header dan background
+kartu share solid abu gelap gradasi bukan glass, tombol konsisten
+(utama gradasi biru, sekunder abu solid, hapus merah gelap, semua
+font putih), Open in Actions jadi label bagian, toggle diperkuat.
