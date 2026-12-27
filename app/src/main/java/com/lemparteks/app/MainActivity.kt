@@ -630,13 +630,13 @@ class MainActivity : Activity() {
                 store.move(action.id, -1); render()
             }.apply {
                 isEnabled = index > 0
-                alpha = if (index > 0) 1f else 0.3f
+                alpha = if (index > 0) 1f else 0.55f
             }, fixedParams(36, 36).apply { leftMargin = dp(4) })
             rowView.addView(drawableIconButton(R.drawable.ic_chevron_down, "Turun") {
                 store.move(action.id, 1); render()
             }.apply {
                 isEnabled = index < total - 1
-                alpha = if (index < total - 1) 1f else 0.3f
+                alpha = if (index < total - 1) 1f else 0.55f
             }, fixedParams(36, 36).apply { leftMargin = dp(4) })
             val toggle = customToggle(action.enabled) { checked ->
                 try {
@@ -723,7 +723,7 @@ class MainActivity : Activity() {
         )
 
         content.addView(
-            bodyText("Versi 3.8", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 3.9", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 
@@ -1526,7 +1526,7 @@ class MainActivity : Activity() {
                 topMargin = dp(top); bottomMargin = dp(bottom)
             })
         }
-        val rowView = row().apply { setPadding(dp(20), dp(44), dp(20), dp(46)) }
+        val rowView = row().apply { setPadding(dp(20), dp(52), dp(20), dp(46)) }
         val texts = column()
         texts.addView(TextView(this@MainActivity).apply {
             text = title; textSize = 22f; setTextColor(Color.WHITE)
@@ -1641,6 +1641,7 @@ class MainActivity : Activity() {
 
     private fun scrollOf(content: View): ScrollView = ScrollView(this).apply {
         isFillViewport = true
+        isVerticalScrollBarEnabled = false
         addView(content)
     }
 
@@ -1852,17 +1853,13 @@ class MainActivity : Activity() {
     /** Tile ikon membulat berisi emoji / inisial aksi. */
     private fun iconTile(icon: String, sizeDp: Int, fill: Int? = null): TextView =
         TextView(this).apply {
-        text = if (icon.startsWith("\u25B6")) "\u25B6" else icon
+        text = if (icon.startsWith("\u25B6")) "" else icon
         gravity = Gravity.CENTER
         includeFontPadding = false
         setTextColor(if (icon.startsWith("\u25B6")) Color.WHITE else fg)
         background = if (icon.startsWith("\u25B6")) {
             android.graphics.drawable.LayerDrawable(arrayOf(
-                GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(8).toFloat()
-                    setColor(rgb(255, 0, 0))
-                }
+                resources.getDrawable(R.drawable.ic_youtube, theme)
             )).apply { setLayerInset(0, dp(5), dp(9), dp(5), dp(9)) }
         } else {
             GradientDrawable().apply {
@@ -1880,18 +1877,14 @@ class MainActivity : Activity() {
 
     private fun iconTileButton(icon: String, sizeDp: Int): Button =
         Button(this).apply {
-            text = if (icon.startsWith("\u25B6")) "\u25B6" else icon
+            text = if (icon.startsWith("\u25B6")) "" else icon
             isAllCaps = false
             textSize = sizeDp * 0.55f
             includeFontPadding = false
             setTextColor(if (icon.startsWith("\u25B6")) Color.WHITE else fg)
             background = if (icon.startsWith("\u25B6")) {
                 android.graphics.drawable.LayerDrawable(arrayOf(
-                    GradientDrawable().apply {
-                        shape = GradientDrawable.RECTANGLE
-                        cornerRadius = dp(8).toFloat()
-                        setColor(rgb(255, 0, 0))
-                    }
+                    resources.getDrawable(R.drawable.ic_youtube, theme)
                 )).apply { setLayerInset(0, dp(5), dp(9), dp(5), dp(9)) }
             } else {
                 GradientDrawable().apply {

@@ -305,3 +305,6 @@ grid ikon 6 kolom, label kotak membulat padding konsisten.
 Pembaruan v3.8: latar luar kartu 100% transparan, ukuran
 YouTube konsisten, grid ikon 7 kolom tambah uang/kamera/lokasi
 di samping kanan.
+
+Pembaruan v3.9: ikon YouTube vektor, panah nonaktif jelas,
+judul diberi napas, scrollbar disembunyikan.
