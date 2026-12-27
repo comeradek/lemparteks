@@ -282,3 +282,7 @@ fungsi (urutan grid tetap campur), subtitle Dashboard baru, pil
 Tempel, judul/subtitle Dashboard monospace, header Aksi Baru/Edit
 gelombang dengan back kotak putih, info ketuk ikon di kartu Nama,
 Batal kiri Simpan kanan satu baris.
+
+Pembaruan v3.3: pemilih Quicklaunch konsisten dan app terpilih
+dibedakan, Tambah Quicklaunch biru gradasi, grid segaris kolom
+input, Aksi Baru rapat satu layar.

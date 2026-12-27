@@ -482,7 +482,7 @@ class MainActivity : Activity() {
             return empty
         }
         val grid = GridLayout(this).apply { columnCount = 2 }
-        for (action in actions) {
+        for ((index, action) in actions.withIndex()) {
             val tileView = row().apply {
                 background = gradientOf(tileColors(action), 20)
                 setPadding(dp(8), dp(6), dp(8), dp(6))
@@ -520,7 +520,10 @@ class MainActivity : Activity() {
                 width = 0
                 height = GridLayout.LayoutParams.WRAP_CONTENT
                 columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-                setMargins(dp(4), dp(4), dp(4), dp(4))
+                setMargins(
+                    if (index % 2 == 0) 0 else dp(4), dp(4),
+                    if (index % 2 == 0) dp(4) else 0, dp(4)
+                )
             })
         }
         return grid
@@ -691,14 +694,14 @@ class MainActivity : Activity() {
         sectionCard(
             "Quicklaunch", "Membuka aplikasi langsung, tanpa teks",
             actions.filter { it.isQuicklaunch }, "Belum ada Quicklaunch.",
-            secondaryButton("Tambah Quicklaunch") {
+            primaryButton("Tambah Quicklaunch") {
                 screen = SCREEN_PICK_APP
                 render()
             }
         )
 
         content.addView(
-            bodyText("Versi 3.2", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 3.3", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 
@@ -757,16 +760,16 @@ class MainActivity : Activity() {
     /** Daftar app terpasang untuk dipilih jadi Quicklaunch. */
     private fun showPickApp() {
         screen = SCREEN_PICK_APP
-        val root = screenRoot()
-        val content = column()
-        val header = row()
-        header.addView(drawableIconButton(R.drawable.ic_arrow_back, "Kembali") {
-            screen = SCREEN_SETTINGS; render()
-        }, fixedParams(42, 42))
-        header.addView(
-            titleText("Tambah Quicklaunch", 22f), weightParams(leftMargin = 12)
-        )
-        content.addView(header)
+        val root = screenRoot(fullBleed = true)
+        val content = column().apply { setPadding(dp(16), 0, dp(16), 0) }
+        window.statusBarColor = rgb(1, 42, 102)
+        window.decorView.systemUiVisibility =
+            window.decorView.systemUiVisibility and
+                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+        root.addView(bigHeader(
+            "Tambah Quicklaunch", "", R.drawable.ic_arrow_back, "Kembali",
+            onIcon = { screen = SCREEN_SETTINGS; render() }, iconFirst = true
+        ))
 
         val search = EditText(this).apply {
             hint = "Cari aplikasi..."
@@ -774,13 +777,21 @@ class MainActivity : Activity() {
             setTextColor(fg)
             textSize = 15f
             isSingleLine = true
-            background = rounded(tile, 16)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(999).toFloat()
+                setColor(card)
+                setStroke(dp(1), borderColor)
+            }
+            setPadding(dp(16), dp(12), dp(16), dp(12))
         }
         content.addView(search, topParams(14))
 
+        val listCard = cardLayout()
         val listColumn = column()
-        content.addView(listColumn, topParams(8))
+        listCard.addView(listColumn)
+        listCard.elevation = dp(2).toFloat()
+        content.addView(listCard, topParams(10))
 
         val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val apps = try {
@@ -805,18 +816,26 @@ class MainActivity : Activity() {
                     bodyText("Tidak ada aplikasi yang cocok.", muted, 14f), topParams(12)
                 )
             }
+            val selectedPackages = store.list()
+                .filter { it.isQuicklaunch }
+                .mapNotNull { it.packageName }
+                .toSet()
             for ((label, pkg) in shown) {
+                val alreadyAdded = pkg in selectedPackages
                 val rowView = row().apply {
                     setPadding(0, dp(7), 0, dp(7))
-                    isClickable = true
-                    setOnClickListener {
-                        try {
-                            store.insertQuicklaunch(label, pkg)
-                            toast("Quicklaunch \"$label\" ditambahkan.")
-                            screen = SCREEN_SETTINGS
-                            render()
-                        } catch (t: Throwable) {
-                            toast("Gagal menambahkan: ${t.message}")
+                    alpha = if (alreadyAdded) 0.55f else 1f
+                    isClickable = !alreadyAdded
+                    if (!alreadyAdded) {
+                        setOnClickListener {
+                            try {
+                                store.insertQuicklaunch(label, pkg)
+                                toast("Quicklaunch \"$label\" ditambahkan.")
+                                screen = SCREEN_SETTINGS
+                                render()
+                            } catch (t: Throwable) {
+                                toast("Gagal menambahkan: ${t.message}")
+                            }
                         }
                     }
                 }
@@ -834,6 +853,17 @@ class MainActivity : Activity() {
                     },
                     weightParams(leftMargin = 12)
                 )
+                if (alreadyAdded) {
+                    rowView.addView(bodyText("Sudah ditambah \u2713", muted, 12f).apply {
+                        setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+                        background = rounded(tile, 999)
+                        setPadding(dp(10), dp(5), dp(10), dp(5))
+                    })
+                } else {
+                    rowView.addView(bodyText("\uFF0B", primary, 18f).apply {
+                        setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+                    })
+                }
                 listColumn.addView(rowView)
                 listColumn.addView(divider())
             }
@@ -858,7 +888,7 @@ class MainActivity : Activity() {
             onIcon = { screen = SCREEN_SETTINGS; render() }, iconFirst = true
         ))
 
-        content.addView(sectionLabel("Nama"), topParams(12))
+        content.addView(sectionLabel("Nama"), topParams(10))
         val nameCard = cardLayout()
         val nameRow = row()
         nameRow.addView(actionIconView(existing, 56), fixedParams(56, 56))
@@ -930,11 +960,11 @@ class MainActivity : Activity() {
         ))
 
         // --- Nama ---
-        content.addView(sectionLabel("Nama"), topParams(12))
-        val nameCard = cardLayout()
+        content.addView(sectionLabel("Nama"), topParams(10))
+        val nameCard = cardLayout(padding = 12)
         val nameRow = row()
         var selectedIcon = draftIcon ?: existing?.icon ?: "\uD83D\uDD17"
-        val iconButtonView = iconTileButton(selectedIcon, 56)
+        val iconButtonView = iconTileButton(selectedIcon, 44)
         val emojiGrid = GridLayout(this).apply {
             columnCount = 5
             visibility = View.GONE
@@ -959,7 +989,7 @@ class MainActivity : Activity() {
             emojiGrid.visibility =
                 if (emojiGrid.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         }
-        nameRow.addView(iconButtonView, fixedParams(56, 56))
+        nameRow.addView(iconButtonView, fixedParams(44, 44))
         val nameField = plainField("Nama aksi, mis. Shopee").apply {
             setText(draftName ?: existing?.name ?: "")
             textSize = 16f
@@ -978,8 +1008,8 @@ class MainActivity : Activity() {
         content.addView(nameCard, topParams(8))
 
         // --- Template URL ---
-        content.addView(sectionLabel("Template URL"), topParams(12))
-        val templateCard = cardLayout()
+        content.addView(sectionLabel("Template URL"), topParams(10))
+        val templateCard = cardLayout(padding = 12)
         val templateField = EditText(this).apply {
             hint = "mis. https://www.youtube.com/results?search_query={encoded}"
             setHintTextColor(muted)
@@ -987,8 +1017,8 @@ class MainActivity : Activity() {
             textSize = 15f
             setBackgroundColor(Color.TRANSPARENT)
             setPadding(0, 0, 0, 0)
-            minLines = 2
-            maxLines = 4
+            minLines = 1
+            maxLines = 3
             inputType = InputType.TYPE_CLASS_TEXT or
                 InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
                 InputType.TYPE_TEXT_FLAG_MULTI_LINE
@@ -1015,8 +1045,8 @@ class MainActivity : Activity() {
         content.addView(templateCard, topParams(8))
 
         // --- Placeholder chips ---
-        content.addView(sectionLabel("Placeholder (Ketuk untuk Menyisipkan)"), topParams(12))
-        val chipCard = cardLayout()
+        content.addView(sectionLabel("Placeholder (Ketuk untuk Menyisipkan)"), topParams(10))
+        val chipCard = cardLayout(padding = 12)
         val chipGrid = GridLayout(this).apply { columnCount = 2 }
         for ((token, label) in PLACEHOLDER_LABELS) {
             val chip = secondaryButton("$token  $label") {
@@ -1027,7 +1057,7 @@ class MainActivity : Activity() {
                 textSize = 12f
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
-                minimumHeight = dp(36)
+                minimumHeight = dp(32)
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
                 setPadding(dp(10), dp(6), dp(10), dp(6))
             }
@@ -1050,8 +1080,8 @@ class MainActivity : Activity() {
         content.addView(chipCard, topParams(8))
 
         // --- Fallback ---
-        content.addView(sectionLabel("Fallback URL (Opsional)"), topParams(12))
-        val fallbackCard = cardLayout()
+        content.addView(sectionLabel("Fallback URL (Opsional)"), topParams(10))
+        val fallbackCard = cardLayout(padding = 12)
         val fallbackField = plainField("https://... jika aplikasi tujuan tidak ada").apply {
             setText(draftFallback ?: existing?.fallbackUrl ?: "")
         }
