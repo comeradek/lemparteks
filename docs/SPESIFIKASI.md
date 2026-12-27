@@ -311,3 +311,5 @@ judul diberi napas, scrollbar disembunyikan.
 
 Pembaruan 1.0.0.42: versi reset pola 1.x.x.build mengikuti
 nomor run GitHub, ikon kembali bola kertas.
+
+Pembaruan 1.0.43: pola versi 1.x.build.

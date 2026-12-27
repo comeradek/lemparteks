@@ -723,7 +723,7 @@ class MainActivity : Activity() {
         )
 
         content.addView(
-            bodyText("Versi 1.0.0.42", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 1.0.43", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 
