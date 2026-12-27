@@ -301,3 +301,7 @@ di layar app penuh.
 
 Pembaruan v3.7: tanpa alas putih, YouTube persegi merah,
 grid ikon 6 kolom, label kotak membulat padding konsisten.
+
+Pembaruan v3.8: latar luar kartu 100% transparan, ukuran
+YouTube konsisten, grid ikon 7 kolom tambah uang/kamera/lokasi
+di samping kanan.

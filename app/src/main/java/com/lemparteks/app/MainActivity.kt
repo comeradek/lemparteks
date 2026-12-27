@@ -103,7 +103,7 @@ class MainActivity : Activity() {
     private val accentCyan get() = if (isNight) rgb(64, 124, 196) else rgb(11, 74, 158)
     private val borderColor get() = if (isNight) rgb(51, 65, 85) else rgb(203, 214, 228)
     /** Lapisan redup transparan di sekeliling kartu melayang; app asal tetap terlihat. */
-    private val scrim get() = if (isNight) Color.argb(165, 0, 0, 0) else Color.argb(115, 10, 15, 25)
+    private val scrim get() = Color.TRANSPARENT
 
     private fun rgb(r: Int, g: Int, b: Int): Int = Color.rgb(r, g, b)
 
@@ -723,7 +723,7 @@ class MainActivity : Activity() {
         )
 
         content.addView(
-            bodyText("Versi 3.7", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 3.8", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 
@@ -1005,11 +1005,11 @@ class MainActivity : Activity() {
         var selectedIcon = draftIcon ?: existing?.icon ?: "\uD83D\uDE80"
         val iconButtonView = iconTileButton(selectedIcon, 44)
         val emojiGrid = GridLayout(this).apply {
-            columnCount = 6
+            columnCount = 7
             visibility = View.GONE
         }
         for (emoji in EMOJI_CHOICES) {
-            val btn = iconTileButton(emoji, 44)
+            val btn = iconTileButton(emoji, 40)
             btn.setOnClickListener {
                 try {
                     selectedIcon = emoji
@@ -1020,7 +1020,7 @@ class MainActivity : Activity() {
                 }
             }
             emojiGrid.addView(btn, GridLayout.LayoutParams().apply {
-                width = dp(46); height = dp(46)
+                width = dp(42); height = dp(42)
                 setMargins(dp(2), dp(2), dp(2), dp(2))
             })
         }
@@ -1857,11 +1857,13 @@ class MainActivity : Activity() {
         includeFontPadding = false
         setTextColor(if (icon.startsWith("\u25B6")) Color.WHITE else fg)
         background = if (icon.startsWith("\u25B6")) {
-            GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(10).toFloat()
-                setColor(rgb(255, 0, 0))
-            }
+            android.graphics.drawable.LayerDrawable(arrayOf(
+                GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(8).toFloat()
+                    setColor(rgb(255, 0, 0))
+                }
+            )).apply { setLayerInset(0, dp(5), dp(9), dp(5), dp(9)) }
         } else {
             GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
@@ -1884,11 +1886,13 @@ class MainActivity : Activity() {
             includeFontPadding = false
             setTextColor(if (icon.startsWith("\u25B6")) Color.WHITE else fg)
             background = if (icon.startsWith("\u25B6")) {
-                GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(10).toFloat()
-                    setColor(rgb(255, 0, 0))
-                }
+                android.graphics.drawable.LayerDrawable(arrayOf(
+                    GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = dp(8).toFloat()
+                        setColor(rgb(255, 0, 0))
+                    }
+                )).apply { setLayerInset(0, dp(5), dp(9), dp(5), dp(9)) }
             } else {
                 GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
@@ -1981,9 +1985,10 @@ class MainActivity : Activity() {
 
         private val EMOJI_CHOICES = listOf(
             "\uD83D\uDE80", "\uD83C\uDF10", "\uD83D\uDD0E", "\uD83D\uDED2", "\u25B6\uFE0F",
-            "\uD83C\uDFAC", "\uD83C\uDFB5", "\uD83D\uDCAC", "\uD83D\uDDFA\uFE0F", "\uD83D\uDCDA",
-            "\u2B50", "\uD83E\uDD16", "\uD83D\uDCF1", "\uD83C\uDFAE", "\u2764\uFE0F",
-            "\uD83D\uDCF0", "\uD83C\uDF54", "\u2708\uFE0F"
+            "\uD83C\uDFAC", "\uD83D\uDCB0", "\uD83C\uDFB5", "\uD83D\uDCAC",
+            "\uD83D\uDDFA\uFE0F", "\uD83D\uDCDA", "\u2B50", "\uD83E\uDD16",
+            "\uD83D\uDCF7", "\uD83D\uDCF1", "\uD83C\uDFAE", "\u2764\uFE0F",
+            "\uD83D\uDCF0", "\uD83C\uDF54", "\u2708\uFE0F", "\uD83D\uDCCD"
         )
 
         private val PLACEHOLDER_LABELS = listOf(
