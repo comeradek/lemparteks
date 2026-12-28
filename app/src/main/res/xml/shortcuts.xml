@@ -9,7 +9,7 @@
         <intent
             android:action="com.lemparteks.app.SHORTCUT_CARD"
             android:targetPackage="com.lemparteks.app"
-            android:targetClass="com.lemparteks.app.MainActivity" />
+            android:targetClass="com.lemparteks.app.ShareActivity" />
         <categories android:name="android.shortcut.conversation" />
     </shortcut>
 </shortcuts>

@@ -316,3 +316,6 @@ Pembaruan 1.0.43: pola versi 1.x.build.
 
 Pembaruan 1.0.45: APK release bertanda tangan tetap dari
 GitHub Secrets, update pasang menimpa tanpa uninstall.
+
+Pembaruan 1.0.46: kartu share/shortcut/seleksi tidak masuk
+Recent Apps, Quick Settings Tile ditambahkan.
