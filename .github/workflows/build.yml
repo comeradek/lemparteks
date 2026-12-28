@@ -34,7 +34,17 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Siapkan keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
+
       - name: Unit test + build APK debug dan release
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/release.p12
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle testDebugUnitTest assembleDebug assembleRelease --stacktrace
 
       - name: Ukuran APK
@@ -48,10 +58,10 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload APK release (unsigned, sudah minify)
+      - name: Upload APK release bertanda tangan
         uses: actions/upload-artifact@v4
         with:
-          name: lemparteks-release-unsigned-apk
+          name: lemparteks-release-apk
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
