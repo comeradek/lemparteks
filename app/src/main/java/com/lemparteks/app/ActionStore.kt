@@ -308,6 +308,29 @@ class ActionStore(context: Context) :
         }
     }
 
+    /** Tukar dengan tetangga aktif dalam grup yang sama. */
+    fun swapEnabled(id: Long, offset: Int) {
+        val all = list().filter { it.enabled }
+        val self = all.firstOrNull { it.id == id } ?: return
+        val group = all.filter { it.isQuicklaunch == self.isQuicklaunch }
+        val index = group.indexOfFirst { it.id == id }
+        val target = index + offset
+        if (index < 0 || target !in group.indices) return
+        val reordered = group.toMutableList()
+        reordered[index] = group[target]
+        reordered[target] = group[index]
+        val orders = group.map { it.sortOrder }.sorted()
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            reordered.forEachIndexed { i, action ->
+                val values = ContentValues().apply { put("sort_order", orders[i]) }
+                db.update("actions", values, "id = ?", arrayOf(action.id.toString()))
+            }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
     companion object {
         private const val DB_NAME = "lemparteks.db"
         private const val DB_VERSION = 4

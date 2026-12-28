@@ -49,7 +49,7 @@ import java.io.StringWriter
  * Jika tetap crash, stack trace disimpan dan ditampilkan di Dashboard
  * pada pembukaan berikutnya untuk dikirim ke pengembang.
  */
-class MainActivity : Activity() {
+open class MainActivity : Activity() {
 
     private lateinit var store: ActionStore
     private var inputText: String = ""
@@ -71,6 +71,8 @@ class MainActivity : Activity() {
     private var sharedOriginalText: String = ""
     private var sharedTitle: String = ""
     private var opening: Boolean = false
+    private var arrangeId: Long = -1L
+    private val iconCache = mutableMapOf<String, android.graphics.drawable.Drawable>()
 
     // Draft form edit, supaya tidak hilang saat pindah ke layar konfirmasi.
     private var draftName: String? = null
@@ -200,7 +202,11 @@ class MainActivity : Activity() {
     }
 
     /** True jika Back ditangani di dalam aplikasi. */
-    private fun goBack(): Boolean = when (screen) {
+    private fun goBack(): Boolean {
+        if (screen == SCREEN_DASHBOARD && arrangeId >= 0) {
+            arrangeId = -1L; render(); return true
+        }
+        return when (screen) {
         SCREEN_SETTINGS -> { screen = SCREEN_DASHBOARD; render(); true }
         SCREEN_EDIT -> { clearDraft(); screen = SCREEN_SETTINGS; render(); true }
         SCREEN_PICK_APP -> { screen = SCREEN_SETTINGS; render(); true }
@@ -209,6 +215,7 @@ class MainActivity : Activity() {
         SCREEN_CONFIRM -> { screen = pendingReturn; render(); true }
         SCREEN_ERROR -> { screen = errorReturn; render(); true }
         else -> false
+        }
     }
 
     private fun render() {
@@ -323,8 +330,16 @@ class MainActivity : Activity() {
         }.apply { minimumHeight = dp(38); textSize = 13f }, weightParams())
         content.addView(tools, topParams(10))
 
+        if (arrangeId >= 0) content.addView(arrangeBar(), topParams(12))
         val grid = actionGrid(SCREEN_DASHBOARD)
         content.addView(grid, topParams(14))
+        val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("hint_arrange", false)) {
+            content.addView(bodyText(
+                "Tekan lama tile untuk mengatur urutan.", muted, 12f
+            ), topParams(8))
+            prefs.edit().putBoolean("hint_arrange", true).apply()
+        }
         fun refreshGrid() {
             grid.alpha = 1f
         }
@@ -339,6 +354,36 @@ class MainActivity : Activity() {
         ))
         root.addView(bottomNav(SCREEN_DASHBOARD), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(16); rightMargin = dp(16); topMargin = dp(10) })
         setContentView(root)
+    }
+
+    private fun arrangeBar(): View {
+        val bar = row().apply {
+            background = rounded(rgb(23, 29, 36), 999)
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        fun arrow(label: String, offset: Int): View =
+            bodyText(label, Color.WHITE, 13f).apply {
+                setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+                isClickable = true
+                setOnClickListener {
+                    try { store.swapEnabled(arrangeId, offset); render() }
+                    catch (t: Throwable) { toast("Gagal memindah.") }
+                }
+            }
+        bar.addView(arrow("\u2B06 Atas", -2))
+        bar.addView(arrow("\u2B05 Kiri", -1))
+        bar.addView(arrow("\u27A1 Kanan", 1))
+        bar.addView(arrow("\u2B07 Bawah", 2))
+        bar.addView(bodyText("\u2713 Selesai", Color.WHITE, 13f).apply {
+            setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+            background = gradientOf(intArrayOf(rgb(1,51,123), rgb(27,106,201)), 999)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            isClickable = true
+            setOnClickListener { arrangeId = -1L; render() }
+        })
+        return bar
     }
 
     private fun crashCard(): View? {
@@ -510,9 +555,19 @@ class MainActivity : Activity() {
                 setPadding(dp(8), dp(6), dp(8), dp(6))
                 minimumHeight = dp(52)
                 isClickable = true
+                if (returnScreen == SCREEN_DASHBOARD) {
+                    alpha = if (arrangeId >= 0 && arrangeId != action.id) 0.72f else 1f
+                    if (arrangeId == action.id) elevation = dp(6).toFloat()
+                    setOnLongClickListener {
+                        arrangeId = action.id; render(); true
+                    }
+                }
                 setOnClickListener {
                     try {
-                        if (action.isQuicklaunch) {
+                        if (returnScreen == SCREEN_DASHBOARD && arrangeId >= 0) {
+                            arrangeId = if (arrangeId == action.id) -1L else action.id
+                            render()
+                        } else if (action.isQuicklaunch) {
                             openQuicklaunch(action, returnScreen)
                         } else if (inputText.isBlank()) {
                             val home = TemplateEngine.homeUrl(action.template)
@@ -723,7 +778,7 @@ class MainActivity : Activity() {
         )
 
         content.addView(
-            bodyText("Versi 1.0.46", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 1.1.47", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 
@@ -740,7 +795,7 @@ class MainActivity : Activity() {
     private fun actionIconView(action: CustomAction, sizeDp: Int): View {
         if (action.isQuicklaunch && action.packageName != null) {
             try {
-                val drawable = packageManager.getApplicationIcon(action.packageName)
+                val drawable = iconCache.getOrPut(action.packageName) { packageManager.getApplicationIcon(action.packageName) }
                 return ImageView(this).apply {
                     setImageDrawable(drawable)
                     setBackgroundColor(Color.TRANSPARENT)
@@ -815,18 +870,7 @@ class MainActivity : Activity() {
         listCard.elevation = dp(2).toFloat()
         content.addView(listCard, topParams(10))
 
-        val launchIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val apps = try {
-            packageManager.queryIntentActivities(launchIntent, 0)
-                .filter { it.activityInfo.packageName != packageName }
-                .map {
-                    it.loadLabel(packageManager).toString() to it.activityInfo.packageName
-                }
-                .distinctBy { it.second }
-                .sortedBy { it.first.lowercase() }
-        } catch (t: Throwable) {
-            emptyList()
-        }
+        var apps: List<Pair<String, String>> = cachedApps ?: emptyList()
 
         val initiallySelected = store.list()
             .filter { it.isQuicklaunch }
@@ -906,7 +950,32 @@ class MainActivity : Activity() {
                 listColumn.addView(divider())
             }
         }
-        renderApps("")
+        if (cachedApps == null) {
+            listColumn.addView(bodyText("Memuat aplikasi...", muted, 14f), topParams(12))
+            Thread {
+                val loaded = try {
+                    val launchIntent = Intent(Intent.ACTION_MAIN)
+                        .addCategory(Intent.CATEGORY_LAUNCHER)
+                    packageManager.queryIntentActivities(launchIntent, 0)
+                        .filter { it.activityInfo.packageName != packageName }
+                        .map {
+                            it.loadLabel(packageManager).toString() to
+                                it.activityInfo.packageName
+                        }
+                        .distinctBy { it.second }
+                        .sortedBy { it.first.lowercase() }
+                } catch (t: Throwable) { emptyList() }
+                cachedApps = loaded
+                runOnUiThread {
+                    if (screen == SCREEN_PICK_APP) {
+                        apps = loaded
+                        renderApps(search.text.toString())
+                    }
+                }
+            }.start()
+        } else {
+            renderApps("")
+        }
         search.addTextChangedListener(simpleWatcher { renderApps(it) })
         content.addView(doneButton, topParams(14))
 
@@ -1955,6 +2024,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        private var cachedApps: List<Pair<String, String>>? = null
         private const val SCREEN_DASHBOARD = 0
         private const val SCREEN_SETTINGS = 1
         private const val SCREEN_EDIT = 2

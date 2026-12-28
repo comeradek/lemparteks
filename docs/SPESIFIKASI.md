@@ -319,3 +319,7 @@ GitHub Secrets, update pasang menimpa tanpa uninstall.
 
 Pembaruan 1.0.46: kartu share/shortcut/seleksi tidak masuk
 Recent Apps, Quick Settings Tile ditambahkan.
+
+Pembaruan 1.1.47: Activity kartu terpisah tanpa Recent Apps,
+picker Quicklaunch memuat di latar belakang dengan cache,
+Dashboard tekan lama menu panah atur urutan tanpa getar.
