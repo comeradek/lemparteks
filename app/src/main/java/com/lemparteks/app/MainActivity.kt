@@ -577,17 +577,9 @@ open class MainActivity : Activity() {
                     )
                 }
             }
-            background = android.graphics.drawable.LayerDrawable(arrayOf(
-                GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(20).toFloat()
-                    setColor(rgb(40, 48, 58))
-                },
-                gradientOf(intArrayOf(rgb(61, 70, 82), rgb(122, 134, 148)), 20)
-            )).apply {
-                setLayerInset(0, 0, dp(6), 0, 0)
-                setLayerInset(1, 0, 0, 0, dp(6))
-            }
+            background = gradientOf(
+                intArrayOf(rgb(61, 70, 82), rgb(122, 134, 148)), 20
+            )
         }
         val labelPill = TextView(this).apply {
             text = "LEMPAR TEKS"
@@ -974,7 +966,7 @@ open class MainActivity : Activity() {
         content.addView(deeplCard, topParams(10))
 
         content.addView(
-            bodyText("Versi 1.2.50", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 1.2.51", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 
@@ -2045,7 +2037,7 @@ open class MainActivity : Activity() {
         baseButton(label, onClick).apply {
             setTextColor(Color.WHITE)
             setTypeface(Typeface.DEFAULT, Typeface.BOLD)
-            background = rounded(rgb(92, 104, 117), 16)
+            background = gradientOf(intArrayOf(rgb(61,70,82), rgb(122,134,148)), 16)
             setPadding(dp(16), dp(10), dp(16), dp(10))
         }
 
@@ -2054,7 +2046,7 @@ open class MainActivity : Activity() {
         baseButton(label, onClick).apply {
             setTextColor(Color.WHITE)
             setTypeface(Typeface.DEFAULT, Typeface.BOLD)
-            background = rounded(rgb(139, 0, 0), 16)
+            background = gradientOf(intArrayOf(rgb(105,0,0), rgb(170,20,20)), 16)
             setPadding(dp(16), dp(10), dp(16), dp(10))
         }
 

@@ -336,3 +336,6 @@ kartu share berlapis mengikuti lengkung.
 
 Pembaruan 1.2.50: gradasi kolom hasil sama kolom isi,
 Salin Hasil teal gelap, Tutup Hasil gradasi gelap label.
+
+Pembaruan 1.2.51: bayangan kartu share transparan,
+tombol sekunder dan bahaya bergradasi.
