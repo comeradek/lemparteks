@@ -333,3 +333,6 @@ bayangan kartu mengikuti lengkung sudut bawah.
 Pembaruan 1.2.49: perbaiki kiriman DeepL, indikator Tersimpan
 hijau kecil kanan atas, aksen EN-ID gradasi label, bayangan
 kartu share berlapis mengikuti lengkung.
+
+Pembaruan 1.2.50: gradasi kolom hasil sama kolom isi,
+Salin Hasil teal gelap, Tutup Hasil gradasi gelap label.

@@ -394,12 +394,9 @@ open class MainActivity : Activity() {
         val wrap = column()
         if (translatedText.isNotBlank()) {
             val resultCard = cardLayout().apply {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(18).toFloat()
-                    setColor(rgb(234, 242, 253))
-                    setStroke(dp(1), rgb(185, 210, 242))
-                }
+                background = gradientOf(
+                    intArrayOf(rgb(220, 232, 247), Color.WHITE), 18
+                )
             }
             resultCard.addView(bodyText("HASIL TERJEMAHAN", rgb(11,74,158), 11f)
                 .apply { setTypeface(Typeface.DEFAULT, Typeface.BOLD) })
@@ -422,13 +419,23 @@ open class MainActivity : Activity() {
                 render()
             }.apply { minimumHeight = dp(38); textSize = 13f },
                 weightParams(rightMargin = 8))
-            acts.addView(secondaryButton("Salin Hasil") {
+            acts.addView(primaryButton("Salin Hasil") {
                 copyToClipboard(translatedText); toast("Hasil disalin.")
-            }.apply { minimumHeight = dp(38); textSize = 13f },
+            }.apply {
+                minimumHeight = dp(38); textSize = 13f
+                background = gradientOf(
+                    intArrayOf(rgb(8,63,58), rgb(15,118,110)), 999
+                )
+            },
                 weightParams(rightMargin = 8))
-            acts.addView(secondaryButton("Tutup Hasil") {
+            acts.addView(primaryButton("Tutup Hasil") {
                 translatedText = ""; render()
-            }.apply { minimumHeight = dp(38); textSize = 13f }, weightParams())
+            }.apply {
+                minimumHeight = dp(38); textSize = 13f
+                background = gradientOf(
+                    intArrayOf(rgb(23,29,36), rgb(61,70,82)), 999
+                )
+            }, weightParams())
             wrap.addView(acts, topParams(8))
         }
         val tools = row()
@@ -967,7 +974,7 @@ open class MainActivity : Activity() {
         content.addView(deeplCard, topParams(10))
 
         content.addView(
-            bodyText("Versi 1.2.49", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 1.2.50", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 
