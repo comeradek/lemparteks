@@ -323,3 +323,9 @@ Recent Apps, Quick Settings Tile ditambahkan.
 Pembaruan 1.1.47: Activity kartu terpisah tanpa Recent Apps,
 picker Quicklaunch memuat di latar belakang dengan cache,
 Dashboard tekan lama menu panah atur urutan tanpa getar.
+
+Pembaruan 1.2.48: Translate langsung DeepL API kunci sendiri,
+utama EN ke ID, hasil di bawah kolom isi dan bisa dikoreksi,
+hanya muncul setelah Translate dipakai.
+Sekalian: teks input kartu share gelap tetap di mode malam,
+bayangan kartu mengikuti lengkung sudut bawah.

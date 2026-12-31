@@ -72,6 +72,9 @@ open class MainActivity : Activity() {
     private var sharedTitle: String = ""
     private var opening: Boolean = false
     private var arrangeId: Long = -1L
+    private var translatedText: String = ""
+    private var translateToId: Boolean = true
+    private var translating: Boolean = false
     private val iconCache = mutableMapOf<String, android.graphics.drawable.Drawable>()
 
     // Draft form edit, supaya tidak hilang saat pindah ke layar konfirmasi.
@@ -305,6 +308,7 @@ open class MainActivity : Activity() {
         inputCard.elevation = dp(2).toFloat()
         content.addView(inputCard, topParams(14))
 
+        content.addView(translateBar(input, compact = false))
         val tools = row()
         tools.addView(secondaryButton("Tempel") {
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE)
@@ -386,6 +390,139 @@ open class MainActivity : Activity() {
         return bar
     }
 
+    private fun translateBar(input: EditText, compact: Boolean): View {
+        val wrap = column()
+        if (translatedText.isNotBlank()) {
+            val resultCard = cardLayout().apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(18).toFloat()
+                    setColor(rgb(234, 242, 253))
+                    setStroke(dp(1), rgb(185, 210, 242))
+                }
+            }
+            resultCard.addView(bodyText("HASIL TERJEMAHAN", rgb(11,74,158), 11f)
+                .apply { setTypeface(Typeface.DEFAULT, Typeface.BOLD) })
+            val result = EditText(this).apply {
+                setText(translatedText)
+                setTextColor(rgb(23,32,43))
+                setHintTextColor(rgb(102,114,127))
+                textSize = 15f
+                setBackgroundColor(Color.TRANSPARENT)
+                setPadding(0, dp(6), 0, 0)
+                minLines = 1; maxLines = 5
+            }
+            result.addTextChangedListener(simpleWatcher { translatedText = it })
+            resultCard.addView(result)
+            wrap.addView(resultCard, topParams(10))
+            val acts = row()
+            acts.addView(primaryButton("Pakai Hasil Ini") {
+                inputText = translatedText
+                translatedText = ""
+                render()
+            }.apply { minimumHeight = dp(38); textSize = 13f },
+                weightParams(rightMargin = 8))
+            acts.addView(secondaryButton("Salin Hasil") {
+                copyToClipboard(translatedText); toast("Hasil disalin.")
+            }.apply { minimumHeight = dp(38); textSize = 13f },
+                weightParams(rightMargin = 8))
+            acts.addView(secondaryButton("Tutup Hasil") {
+                translatedText = ""; render()
+            }.apply { minimumHeight = dp(38); textSize = 13f }, weightParams())
+            wrap.addView(acts, topParams(8))
+        }
+        val tools = row()
+        tools.addView(secondaryButton(
+            if (translateToId) "EN \u2192 ID" else "ID \u2192 EN"
+        ) { translateToId = !translateToId; render() }
+            .apply { minimumHeight = dp(38); textSize = 13f },
+            weightParams(rightMargin = 8))
+        tools.addView(primaryButton(
+            if (translating) "Menerjemahkan..." else "Translate"
+        ) { doTranslate(input.text.toString()) }
+            .apply { minimumHeight = dp(38); textSize = 13f }, weightParams())
+        wrap.addView(tools, topParams(10))
+        return wrap
+    }
+
+    private fun doTranslate(text: String) {
+        if (text.isBlank()) { toast("Ketik teksnya dulu."); return }
+        val key = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString("deepl_key", "")?.trim().orEmpty()
+        if (key.isEmpty()) {
+            toast("Isi kunci API DeepL di Pengaturan dulu."); return
+        }
+        translating = true; render()
+        Thread {
+            var result: String? = null
+            var error = "Gagal menerjemahkan."
+            try {
+                val host = if (key.endsWith(":fx")) "api-free.deepl.com"
+                    else "api.deepl.com"
+                val conn = java.net.URL("https://$host/v2/translate")
+                    .openConnection() as java.net.HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.connectTimeout = 15000; conn.readTimeout = 20000
+                conn.setRequestProperty("Authorization", "DeepL-Auth-Key $key")
+                conn.setRequestProperty("Content-Type",
+                    "application/x-www-form-urlencoded")
+                conn.doOutput = true
+                val body = "text=" + java.net.URLEncoder.encode(text, "UTF-8") +
+                    "&source_lang=" + if (translateToId) "EN" else "ID" +
+                    "&target_lang=" + if (translateToId) "ID" else "EN-US"
+                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream
+                    else conn.errorStream
+                val resp = stream?.bufferedReader()?.readText().orEmpty()
+                if (code in 200..299) {
+                    val marker = "\"text\":\""
+                    val start = resp.indexOf(marker)
+                    if (start >= 0) {
+                        var i = start + marker.length
+                        val sb = StringBuilder()
+                        while (i < resp.length) {
+                            val c = resp[i]
+                            if (c == '\\' && i + 1 < resp.length) {
+                                when (resp[i + 1]) {
+                                    'n' -> sb.append('\n')
+                                    't' -> sb.append('\t')
+                                    'r' -> sb.append('\r')
+                                    '"' -> sb.append('"')
+                                    '\\' -> sb.append('\\')
+                                    '/' -> sb.append('/')
+                                    'u' -> {
+                                        sb.append(resp.substring(i + 2, i + 6)
+                                            .toInt(16).toChar()); i += 4
+                                    }
+                                    else -> sb.append(resp[i + 1])
+                                }
+                                i += 2
+                            } else if (c == '"') break
+                            else { sb.append(c); i++ }
+                        }
+                        result = sb.toString()
+                    }
+                } else {
+                    error = when (code) {
+                        401, 403 -> "Kunci API DeepL tidak diterima."
+                        429 -> "Batas DeepL tercapai, coba lagi nanti."
+                        456 -> "Kuota DeepL bulan ini habis."
+                        else -> "DeepL menolak ($code)."
+                    }
+                }
+            } catch (t: Throwable) {
+                error = "Tidak ada koneksi internet."
+            }
+            runOnUiThread {
+                translating = false
+                if (result != null) translatedText = result!!
+                else toast(error)
+                render()
+            }
+        }.start()
+    }
+
     private fun crashCard(): View? {
         val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val log = prefs.getString(KEY_CRASH, null) ?: return null
@@ -419,6 +556,15 @@ open class MainActivity : Activity() {
         val root = screenRoot(backgroundColor = scrim)
         val cardView = cardLayout(padding = 16, solid = true).apply {
             elevation = dp(8).toFloat()
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(
+                    view: View, outline: android.graphics.Outline
+                ) {
+                    outline.setRoundRect(
+                        0, 0, view.width, view.height, dp(20).toFloat()
+                    )
+                }
+            }
             background = gradientOf(
                 intArrayOf(rgb(61, 70, 82), rgb(122, 134, 148)), 20
             )
@@ -444,8 +590,8 @@ open class MainActivity : Activity() {
             setText(inputText)
             setSelection(text.length)
             hint = "Ketik teks yang akan dilempar..."
-            setHintTextColor(muted)
-            setTextColor(fg)
+            setHintTextColor(rgb(102, 114, 127))
+            setTextColor(rgb(23, 32, 43))
             textSize = 15f
             gravity = Gravity.TOP or Gravity.START
             background = gradientOf(
@@ -480,6 +626,7 @@ open class MainActivity : Activity() {
         }
 
         cardView.addView(input, topParams(10))
+        cardView.addView(translateBar(input, compact = true))
 
         val shareTextOnly = !processTextMode &&
             TemplateEngine.extractFirstUrl(sharedOriginalText) == null
@@ -569,7 +716,7 @@ open class MainActivity : Activity() {
                             render()
                         } else if (action.isQuicklaunch) {
                             openQuicklaunch(action, returnScreen)
-                        } else if (inputText.isBlank()) {
+                        } else if (effectiveText().isBlank()) {
                             val home = TemplateEngine.homeUrl(action.template)
                             if (home == null) {
                                 toast("Ketik teksnya dulu.")
@@ -777,8 +924,30 @@ open class MainActivity : Activity() {
             }
         )
 
+        content.addView(bodyText("Terjemahan DeepL", fg, 17f).apply {
+            setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+        }, topParams(16))
+        content.addView(bodyText(
+            "Kunci API DeepL tersimpan di HP ini saja.", muted, 13f
+        ), topParams(2))
+        val deeplCard = cardLayout()
+        val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val keyField = plainField("Kunci API DeepL").apply {
+            setText(prefs.getString("deepl_key", ""))
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        deeplCard.addView(keyField)
+        deeplCard.addView(primaryButton("Simpan Kunci") {
+            prefs.edit().putString("deepl_key", keyField.text.toString().trim())
+                .apply()
+            toast("Kunci DeepL tersimpan.")
+        }, topParams(12))
+        deeplCard.elevation = dp(2).toFloat()
+        content.addView(deeplCard, topParams(10))
+
         content.addView(
-            bodyText("Versi 1.1.47", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 1.2.48", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 
@@ -1283,8 +1452,11 @@ open class MainActivity : Activity() {
 
     // ================= Membuka tujuan =================
 
+    private fun effectiveText(): String =
+        if (translatedText.isNotBlank()) translatedText else inputText
+
     private fun openAction(action: CustomAction, returnScreen: Int) {
-        val url = TemplateEngine.fill(action.template, inputText)
+        val url = TemplateEngine.fill(action.template, effectiveText())
         openUrl(url, action.fallbackUrl, actionId = action.id, returnTo = returnScreen)
     }
 
@@ -1319,6 +1491,15 @@ open class MainActivity : Activity() {
         val scheme = TemplateEngine.schemeOf(pendingUrl)
         val cardView = cardLayout(padding = 16, solid = true).apply {
             elevation = dp(8).toFloat()
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(
+                    view: View, outline: android.graphics.Outline
+                ) {
+                    outline.setRoundRect(
+                        0, 0, view.width, view.height, dp(20).toFloat()
+                    )
+                }
+            }
         }
         cardView.addView(titleText("Buka Deep Link?", 19f))
         cardView.addView(
@@ -1406,6 +1587,15 @@ open class MainActivity : Activity() {
         val root = screenRoot(backgroundColor = if (shareMode) scrim else null)
         val cardView = cardLayout(padding = 16, solid = true).apply {
             elevation = dp(8).toFloat()
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(
+                    view: View, outline: android.graphics.Outline
+                ) {
+                    outline.setRoundRect(
+                        0, 0, view.width, view.height, dp(20).toFloat()
+                    )
+                }
+            }
         }
         cardView.addView(titleText("Gagal Membuka", 19f))
         cardView.addView(bodyText(errorMessage, fg, 14f), topParams(8))
