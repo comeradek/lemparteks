@@ -329,3 +329,7 @@ utama EN ke ID, hasil di bawah kolom isi dan bisa dikoreksi,
 hanya muncul setelah Translate dipakai.
 Sekalian: teks input kartu share gelap tetap di mode malam,
 bayangan kartu mengikuti lengkung sudut bawah.
+
+Pembaruan 1.2.49: perbaiki kiriman DeepL, indikator Tersimpan
+hijau kecil kanan atas, aksen EN-ID gradasi label, bayangan
+kartu share berlapis mengikuti lengkung.

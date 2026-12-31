@@ -432,10 +432,15 @@ open class MainActivity : Activity() {
             wrap.addView(acts, topParams(8))
         }
         val tools = row()
-        tools.addView(secondaryButton(
+        tools.addView(primaryButton(
             if (translateToId) "EN \u2192 ID" else "ID \u2192 EN"
         ) { translateToId = !translateToId; render() }
-            .apply { minimumHeight = dp(38); textSize = 13f },
+            .apply {
+                minimumHeight = dp(38); textSize = 13f
+                background = gradientOf(
+                    intArrayOf(rgb(23,29,36), rgb(61,70,82)), 999
+                )
+            },
             weightParams(rightMargin = 8))
         tools.addView(primaryButton(
             if (translating) "Menerjemahkan..." else "Translate"
@@ -468,8 +473,8 @@ open class MainActivity : Activity() {
                     "application/x-www-form-urlencoded")
                 conn.doOutput = true
                 val body = "text=" + java.net.URLEncoder.encode(text, "UTF-8") +
-                    "&source_lang=" + if (translateToId) "EN" else "ID" +
-                    "&target_lang=" + if (translateToId) "ID" else "EN-US"
+                    "&source_lang=" + (if (translateToId) "EN" else "ID") +
+                    "&target_lang=" + (if (translateToId) "ID" else "EN-US")
                 conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
                 val code = conn.responseCode
                 val stream = if (code in 200..299) conn.inputStream
@@ -555,7 +560,7 @@ open class MainActivity : Activity() {
         screen = SCREEN_SHARE_INPUT
         val root = screenRoot(backgroundColor = scrim)
         val cardView = cardLayout(padding = 16, solid = true).apply {
-            elevation = dp(8).toFloat()
+            elevation = 0f
             outlineProvider = object : android.view.ViewOutlineProvider() {
                 override fun getOutline(
                     view: View, outline: android.graphics.Outline
@@ -565,9 +570,17 @@ open class MainActivity : Activity() {
                     )
                 }
             }
-            background = gradientOf(
-                intArrayOf(rgb(61, 70, 82), rgb(122, 134, 148)), 20
-            )
+            background = android.graphics.drawable.LayerDrawable(arrayOf(
+                GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(20).toFloat()
+                    setColor(rgb(40, 48, 58))
+                },
+                gradientOf(intArrayOf(rgb(61, 70, 82), rgb(122, 134, 148)), 20)
+            )).apply {
+                setLayerInset(0, 0, dp(6), 0, 0)
+                setLayerInset(1, 0, 0, 0, dp(6))
+            }
         }
         val labelPill = TextView(this).apply {
             text = "LEMPAR TEKS"
@@ -924,9 +937,16 @@ open class MainActivity : Activity() {
             }
         )
 
-        content.addView(bodyText("Terjemahan DeepL", fg, 17f).apply {
+        val deeplPrefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val deeplTitle = row().apply { gravity = Gravity.CENTER_VERTICAL }
+        deeplTitle.addView(bodyText("Terjemahan DeepL", fg, 17f).apply {
             setTypeface(Typeface.DEFAULT, Typeface.BOLD)
-        }, topParams(16))
+        }, weightParams())
+        if (!deeplPrefs.getString("deepl_key", "").isNullOrBlank()) {
+            deeplTitle.addView(bodyText("Tersimpan", rgb(21,128,61), 12f)
+                .apply { setTypeface(Typeface.DEFAULT, Typeface.BOLD) })
+        }
+        content.addView(deeplTitle, topParams(16))
         content.addView(bodyText(
             "Kunci API DeepL tersimpan di HP ini saja.", muted, 13f
         ), topParams(2))
@@ -938,16 +958,16 @@ open class MainActivity : Activity() {
                 android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
         deeplCard.addView(keyField)
-        deeplCard.addView(primaryButton("Simpan Kunci") {
+        deeplCard.addView(primaryButton(if (deeplPrefs.getString("deepl_key", "").isNullOrBlank()) "Simpan Kunci" else "Perbarui Kunci") {
             prefs.edit().putString("deepl_key", keyField.text.toString().trim())
                 .apply()
-            toast("Kunci DeepL tersimpan.")
+            toast("Kunci DeepL tersimpan."); render()
         }, topParams(12))
         deeplCard.elevation = dp(2).toFloat()
         content.addView(deeplCard, topParams(10))
 
         content.addView(
-            bodyText("Versi 1.2.48", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 1.2.49", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 
@@ -1490,7 +1510,7 @@ open class MainActivity : Activity() {
         val root = screenRoot(backgroundColor = if (shareMode) scrim else null)
         val scheme = TemplateEngine.schemeOf(pendingUrl)
         val cardView = cardLayout(padding = 16, solid = true).apply {
-            elevation = dp(8).toFloat()
+            elevation = 0f
             outlineProvider = object : android.view.ViewOutlineProvider() {
                 override fun getOutline(
                     view: View, outline: android.graphics.Outline
@@ -1586,7 +1606,7 @@ open class MainActivity : Activity() {
         screen = SCREEN_ERROR
         val root = screenRoot(backgroundColor = if (shareMode) scrim else null)
         val cardView = cardLayout(padding = 16, solid = true).apply {
-            elevation = dp(8).toFloat()
+            elevation = 0f
             outlineProvider = object : android.view.ViewOutlineProvider() {
                 override fun getOutline(
                     view: View, outline: android.graphics.Outline
