@@ -197,7 +197,7 @@ class ActionStore(context: Context) :
         template: String,
         fallbackUrl: String?,
         isDefault: Boolean = false,
-        defaultKey: String? = null)
+        defaultKey: String? = null
     ): Long {
         val now = System.currentTimeMillis()
         val nextOrder = (list().maxOfOrNull { it.sortOrder } ?: -1) + 1
@@ -223,7 +223,7 @@ class ActionStore(context: Context) :
         icon: String,
         template: String,
         fallbackUrl: String?,
-        trustedScheme: Boolean)
+        trustedScheme: Boolean
     ) {
         val values = ContentValues().apply {
             put("name", name)

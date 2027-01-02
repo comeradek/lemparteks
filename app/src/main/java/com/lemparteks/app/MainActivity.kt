@@ -966,7 +966,7 @@ open class MainActivity : Activity() {
         content.addView(deeplCard, topParams(10))
 
         content.addView(
-            bodyText("Versi 1.2.53", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 1.2.54", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 
