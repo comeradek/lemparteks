@@ -82,10 +82,13 @@ open class MainActivity : Activity() {
     private var draftIcon: String? = null
     private var draftTemplate: String? = null
     private var draftFallback: String? = null
+    private var draftTargetPackage: String? = null
+    private var draftTargetTouched: Boolean = false
 
     // Data layar konfirmasi / error.
     private var pendingUrl: String = ""
     private var pendingFallback: String? = null
+    private var pendingTargetPackage: String? = null
     private var pendingActionId: Long = -1L
     private var pendingReturn: Int = SCREEN_DASHBOARD
     private var errorMessage: String = ""
@@ -733,7 +736,7 @@ open class MainActivity : Activity() {
                             if (home == null) {
                                 toast("Ketik teksnya dulu.")
                             } else {
-                                openUrl(home, action.fallbackUrl, action.id, returnScreen)
+                                openUrl(home, action.fallbackUrl, action.id, returnScreen, action.targetPackage)
                             }
                         } else {
                             openAction(action, returnScreen)
@@ -966,7 +969,7 @@ open class MainActivity : Activity() {
         content.addView(deeplCard, topParams(10))
 
         content.addView(
-            bodyText("Versi 1.2.51", muted, 12f).apply { gravity = Gravity.CENTER },
+            bodyText("Versi 1.3.52", muted, 12f).apply { gravity = Gravity.CENTER },
             topParams(16)
         )
 
@@ -1338,6 +1341,45 @@ open class MainActivity : Activity() {
         templateField.addTextChangedListener(simpleWatcher { refreshPreview() })
         refreshPreview()
         templateCard.addView(preview, topParams(6))
+        var selectedTargetPackage: String? = when {
+            draftTargetTouched -> draftTargetPackage
+            else -> existing?.targetPackage
+        }
+        templateCard.addView(bodyText("Buka Dengan", fg, 13f).apply {
+            setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+        }, topParams(10))
+        val targetRow = row()
+        lateinit var defaultTargetButton: Button
+        lateinit var braveTargetButton: Button
+        fun refreshTargetButtons() {
+            val braveSelected = selectedTargetPackage == BRAVE_PACKAGE
+            defaultTargetButton.background = if (braveSelected) {
+                gradientOf(intArrayOf(rgb(61,70,82), rgb(122,134,148)), 999)
+            } else {
+                gradientOf(intArrayOf(rgb(1,51,123), rgb(46,124,214)), 999)
+            }
+            braveTargetButton.background = if (braveSelected) {
+                gradientOf(intArrayOf(rgb(194,46,5), rgb(232,106,42)), 999)
+            } else {
+                gradientOf(intArrayOf(rgb(61,70,82), rgb(122,134,148)), 999)
+            }
+        }
+        defaultTargetButton = primaryButton("Default Android") {
+            selectedTargetPackage = null
+            draftTargetPackage = null
+            draftTargetTouched = true
+            refreshTargetButtons()
+        }.apply { minimumHeight = dp(38); textSize = 13f }
+        braveTargetButton = primaryButton("Brave") {
+            selectedTargetPackage = BRAVE_PACKAGE
+            draftTargetPackage = BRAVE_PACKAGE
+            draftTargetTouched = true
+            refreshTargetButtons()
+        }.apply { minimumHeight = dp(38); textSize = 13f }
+        refreshTargetButtons()
+        targetRow.addView(defaultTargetButton, weightParams(rightMargin = 8))
+        targetRow.addView(braveTargetButton, weightParams())
+        templateCard.addView(targetRow, topParams(6))
         content.addView(templateCard, topParams(8))
 
         // --- Placeholder chips ---
@@ -1393,6 +1435,8 @@ open class MainActivity : Activity() {
             draftIcon = selectedIcon
             draftTemplate = templateField.text.toString()
             draftFallback = fallbackField.text.toString()
+            draftTargetPackage = selectedTargetPackage
+            draftTargetTouched = true
         }
 
         content.addView(secondaryButton("Uji Buka") {
@@ -1407,7 +1451,7 @@ open class MainActivity : Activity() {
                 captureDraft()
                 val sample = inputText.ifBlank { "contoh teks" }
                 val url = TemplateEngine.fill(template, sample)
-                openUrl(url, fallback.ifBlank { null }, actionId = -1L, returnTo = SCREEN_EDIT)
+                openUrl(url, fallback.ifBlank { null }, actionId = -1L, returnTo = SCREEN_EDIT, targetPackage = selectedTargetPackage)
             }
         }, topParams(4))
 
@@ -1431,14 +1475,15 @@ open class MainActivity : Activity() {
                 return@primaryButton
             }
             if (existing == null) {
-                store.insert(name, selectedIcon, template, fallback.ifBlank { null })
+                store.insert(name, selectedIcon, template, fallback.ifBlank { null }, targetPackage = selectedTargetPackage)
             } else {
                 store.update(
                     existing.id, name, selectedIcon, template,
                     fallback.ifBlank { null },
                     trustedScheme = existing.trustedScheme &&
                         TemplateEngine.schemeOf(existing.template) ==
-                        TemplateEngine.schemeOf(template)
+                        TemplateEngine.schemeOf(template),
+                    targetPackage = selectedTargetPackage
                 )
             }
             clearDraft()
@@ -1467,6 +1512,8 @@ open class MainActivity : Activity() {
         draftIcon = null
         draftTemplate = null
         draftFallback = null
+        draftTargetPackage = null
+        draftTargetTouched = false
     }
 
     // ================= Membuka tujuan =================
@@ -1476,10 +1523,10 @@ open class MainActivity : Activity() {
 
     private fun openAction(action: CustomAction, returnScreen: Int) {
         val url = TemplateEngine.fill(action.template, effectiveText())
-        openUrl(url, action.fallbackUrl, actionId = action.id, returnTo = returnScreen)
+        openUrl(url, action.fallbackUrl, actionId = action.id, returnTo = returnScreen, targetPackage = action.targetPackage)
     }
 
-    private fun openUrl(url: String, fallback: String?, actionId: Long, returnTo: Int) {
+    private fun openUrl(url: String, fallback: String?, actionId: Long, returnTo: Int, targetPackage: String? = null) {
         val scheme = TemplateEngine.schemeOf(url)
         if (TemplateEngine.isBlockedScheme(scheme)) {
             showErrorScreen(
@@ -1495,12 +1542,13 @@ open class MainActivity : Activity() {
         if (TemplateEngine.needsConfirmation(scheme) && action?.trustedScheme != true) {
             pendingUrl = url
             pendingFallback = fallback
+            pendingTargetPackage = targetPackage
             pendingActionId = actionId
             pendingReturn = returnTo
             screen = SCREEN_CONFIRM
             render()
         } else {
-            launch(url, fallback, returnTo)
+            launch(url, fallback, returnTo, targetPackage)
         }
     }
 
@@ -1541,7 +1589,7 @@ open class MainActivity : Activity() {
                     // Tetap lanjut membuka.
                 }
             }
-            launch(pendingUrl, pendingFallback, pendingReturn)
+            launch(pendingUrl, pendingFallback, pendingReturn, pendingTargetPackage)
         }, topParams(14))
         cardView.addView(secondaryButton("Batal") {
             screen = pendingReturn; render()
@@ -1550,26 +1598,67 @@ open class MainActivity : Activity() {
         setContentView(root)
     }
 
-    private fun launch(url: String, fallback: String?, returnTo: Int) {
+    private fun launch(
+        url: String,
+        fallback: String?,
+        returnTo: Int,
+        targetPackage: String? = null
+    ) {
         if (opening) return
         opening = true
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-            opening = false
-            if (shareMode && returnTo != SCREEN_EDIT) {
-                // Selesai melempar: tutup, kembali ke aplikasi asal.
-                finish()
-                return
+        if (tryOpen(url, targetPackage)) {
+            finishLaunch(returnTo)
+            return
+        }
+        opening = false
+        launchFallback(url, fallback, returnTo, targetPackage)
+    }
+
+    /**
+     * Buka URL lewat ACTION_VIEW. Untuk http/https dengan target Brave,
+     * package dikunci ke Brave agar tidak lewat Google Search/perantara.
+     * Jika Brave tidak ada atau gagal, URL yang sama dicoba lewat
+     * browser/aplikasi default Android.
+     */
+    private fun tryOpen(url: String, targetPackage: String?): Boolean {
+        val scheme = TemplateEngine.schemeOf(url)
+        val web = scheme == "http" || scheme == "https"
+        if (web && targetPackage == BRAVE_PACKAGE) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                    setPackage(BRAVE_PACKAGE)
+                    addCategory(Intent.CATEGORY_BROWSABLE)
+                })
+                return true
+            } catch (t: Throwable) {
+                // Brave tidak terpasang/nonaktif: lanjut ke default Android.
             }
-            screen = if (returnTo == SCREEN_EDIT) SCREEN_EDIT else SCREEN_DASHBOARD
-            render()
+        }
+        return try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            true
         } catch (t: Throwable) {
-            opening = false
-            launchFallback(url, fallback, returnTo)
+            false
         }
     }
 
-    private fun launchFallback(originalUrl: String, fallback: String?, returnTo: Int) {
+    private fun finishLaunch(returnTo: Int) {
+        opening = false
+        if (shareMode && returnTo != SCREEN_EDIT) {
+            // Selesai melempar: tutup, kembali ke aplikasi asal.
+            finish()
+            return
+        }
+        screen = if (returnTo == SCREEN_EDIT) SCREEN_EDIT else SCREEN_DASHBOARD
+        render()
+    }
+
+    private fun launchFallback(
+        originalUrl: String,
+        fallback: String?,
+        returnTo: Int,
+        targetPackage: String? = null
+    ) {
         if (fallback.isNullOrBlank()) {
             showErrorScreen(
                 "Tidak ada aplikasi yang bisa membuka tujuan ini.",
@@ -1577,15 +1666,9 @@ open class MainActivity : Activity() {
             )
             return
         }
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(fallback)))
-            if (shareMode && returnTo != SCREEN_EDIT) {
-                finish()
-                return
-            }
-            screen = if (returnTo == SCREEN_EDIT) SCREEN_EDIT else SCREEN_DASHBOARD
-            render()
-        } catch (t: Throwable) {
+        if (tryOpen(fallback, targetPackage)) {
+            finishLaunch(returnTo)
+        } else {
             showErrorScreen(
                 "Tujuan utama dan fallback sama-sama gagal dibuka.",
                 originalUrl, returnTo
@@ -2233,6 +2316,7 @@ open class MainActivity : Activity() {
     }
 
     companion object {
+        private const val BRAVE_PACKAGE = "com.brave.browser"
         private var cachedApps: List<Pair<String, String>>? = null
         private const val SCREEN_DASHBOARD = 0
         private const val SCREEN_SETTINGS = 1

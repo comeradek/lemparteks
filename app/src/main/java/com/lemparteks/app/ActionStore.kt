@@ -20,7 +20,9 @@ data class CustomAction(
     /** "custom" untuk Custom Action, "quicklaunch" untuk peluncur app. */
     val type: String = "custom",
     /** Nama paket app tujuan untuk Quicklaunch. */
-    val packageName: String? = null
+    val packageName: String? = null,
+    /** Package browser tujuan Custom Action, null = default Android. */
+    val targetPackage: String? = null
 ) {
     val isQuicklaunch: Boolean get() = type == "quicklaunch"
 }
@@ -50,6 +52,7 @@ class ActionStore(context: Context) :
                 default_key TEXT,
                 type TEXT NOT NULL DEFAULT 'custom',
                 package_name TEXT,
+                target_package TEXT,
                 created_at INTEGER NOT NULL,
                 updated_at INTEGER NOT NULL
             )
@@ -59,6 +62,13 @@ class ActionStore(context: Context) :
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         // Migrasi tanpa menghapus data user.
+        if (oldVersion < 5) {
+            try {
+                db.execSQL("ALTER TABLE actions ADD COLUMN target_package TEXT")
+            } catch (e: Exception) {
+                // Kolom mungkin sudah ada; abaikan.
+            }
+        }
         if (oldVersion < 2) {
             try {
                 db.execSQL(
@@ -175,6 +185,9 @@ class ActionStore(context: Context) :
                         },
                         packageName = cursor.getColumnIndex("package_name").let { idx ->
                             if (idx < 0) null else cursor.getString(idx)
+                        },
+                        targetPackage = cursor.getColumnIndex("target_package").let { idx ->
+                            if (idx < 0) null else cursor.getString(idx)
                         }
                     )
                 )
@@ -189,7 +202,8 @@ class ActionStore(context: Context) :
         template: String,
         fallbackUrl: String?,
         isDefault: Boolean = false,
-        defaultKey: String? = null
+        defaultKey: String? = null,
+        targetPackage: String? = null
     ): Long {
         val now = System.currentTimeMillis()
         val nextOrder = (list().maxOfOrNull { it.sortOrder } ?: -1) + 1
@@ -203,6 +217,7 @@ class ActionStore(context: Context) :
             put("is_default", if (isDefault || defaultKey != null) 1 else 0)
             put("enabled", 1)
             put("default_key", defaultKey)
+            put("target_package", targetPackage)
             put("created_at", now)
             put("updated_at", now)
         }
@@ -215,7 +230,8 @@ class ActionStore(context: Context) :
         icon: String,
         template: String,
         fallbackUrl: String?,
-        trustedScheme: Boolean
+        trustedScheme: Boolean,
+        targetPackage: String? = null
     ) {
         val values = ContentValues().apply {
             put("name", name)
@@ -223,6 +239,7 @@ class ActionStore(context: Context) :
             put("template", template)
             put("fallback_url", fallbackUrl)
             put("trusted_scheme", if (trustedScheme) 1 else 0)
+            put("target_package", targetPackage)
             put("updated_at", System.currentTimeMillis())
         }
         writableDatabase.update("actions", values, "id = ?", arrayOf(id.toString()))
@@ -333,7 +350,7 @@ class ActionStore(context: Context) :
 
     companion object {
         private const val DB_NAME = "lemparteks.db"
-        private const val DB_VERSION = 4
+        private const val DB_VERSION = 5
         private const val PREFS = "lemparteks_prefs"
         private const val KEY_SEEDED = "seeded_v1"
         private const val KEY_SEEDED_YOUTUBE = "seeded_youtube_v1"

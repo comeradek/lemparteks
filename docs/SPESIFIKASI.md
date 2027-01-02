@@ -339,3 +339,12 @@ Salin Hasil teal gelap, Tutup Hasil gradasi gelap label.
 
 Pembaruan 1.2.51: bayangan kartu share transparan,
 tombol sekunder dan bahaya bergradasi.
+
+Pembaruan 1.3.52: Custom Action punya pilihan Buka Dengan
+Default Android/Brave. Pilihan Brave membuka URL HTTP/HTTPS
+langsung lewat ACTION_VIEW ke com.brave.browser tanpa perantara
+Google Search, termasuk dari Uji Buka. Jika Brave tidak ada atau
+gagal, URL yang sama dibuka lewat browser default Android, lalu
+Fallback URL lama bila masih gagal. Deep link non-HTTP tidak
+dipaksa ke Brave dan Quicklaunch tidak berubah. Pilihan disimpan
+di kolom target_package terpisah dari package_name Quicklaunch.

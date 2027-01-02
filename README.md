@@ -7,6 +7,7 @@ sendiri oleh pengguna.
 
 - **Custom Action** — buka URL atau deep link dari template buatan
   pengguna. Google dan YouTube tersedia sebagai bawaan dan dapat diubah.
+  URL HTTP/HTTPS dapat diatur membuka langsung di Brave.
 - **Quicklaunch** — buka aplikasi terpasang langsung dari tile.
 - **Kartu share** — bagikan teks dari aplikasi lain, ketik atau edit,
   lalu ketuk tujuan. Tanpa langkah tambahan.
