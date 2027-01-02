@@ -11,8 +11,8 @@ android {
         applicationId = "com.lemparteks.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 41
-        versionName = "1.3.52"
+        versionCode = 42
+        versionName = "1.2.53"
     }
 
     signingConfigs {

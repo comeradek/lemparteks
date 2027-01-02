@@ -348,3 +348,11 @@ gagal, URL yang sama dibuka lewat browser default Android, lalu
 Fallback URL lama bila masih gagal. Deep link non-HTTP tidak
 dipaksa ke Brave dan Quicklaunch tidak berubah. Pilihan disimpan
 di kolom target_package terpisah dari package_name Quicklaunch.
+
+
+Pembaruan 1.2.53: fitur Buka Dengan Brave dari 1.3.52 dihapus
+atas permintaan pengguna dan perilaku dikembalikan seperti semula.
+Membuka URL langsung tetap bisa lewat Template URL, misalnya
+https://{query}. Kolom target_package yang sempat dibuat tetap
+ada di database versi 5 tetapi tidak dipakai, supaya pemasangan
+menimpa dari 1.3.52 tidak mengalami downgrade database.

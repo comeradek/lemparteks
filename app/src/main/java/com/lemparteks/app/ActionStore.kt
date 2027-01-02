@@ -20,9 +20,7 @@ data class CustomAction(
     /** "custom" untuk Custom Action, "quicklaunch" untuk peluncur app. */
     val type: String = "custom",
     /** Nama paket app tujuan untuk Quicklaunch. */
-    val packageName: String? = null,
-    /** Package browser tujuan Custom Action, null = default Android. */
-    val targetPackage: String? = null
+    val packageName: String? = null
 ) {
     val isQuicklaunch: Boolean get() = type == "quicklaunch"
 }
@@ -185,9 +183,6 @@ class ActionStore(context: Context) :
                         },
                         packageName = cursor.getColumnIndex("package_name").let { idx ->
                             if (idx < 0) null else cursor.getString(idx)
-                        },
-                        targetPackage = cursor.getColumnIndex("target_package").let { idx ->
-                            if (idx < 0) null else cursor.getString(idx)
                         }
                     )
                 )
@@ -202,8 +197,7 @@ class ActionStore(context: Context) :
         template: String,
         fallbackUrl: String?,
         isDefault: Boolean = false,
-        defaultKey: String? = null,
-        targetPackage: String? = null
+        defaultKey: String? = null)
     ): Long {
         val now = System.currentTimeMillis()
         val nextOrder = (list().maxOfOrNull { it.sortOrder } ?: -1) + 1
@@ -217,7 +211,6 @@ class ActionStore(context: Context) :
             put("is_default", if (isDefault || defaultKey != null) 1 else 0)
             put("enabled", 1)
             put("default_key", defaultKey)
-            put("target_package", targetPackage)
             put("created_at", now)
             put("updated_at", now)
         }
@@ -230,8 +223,7 @@ class ActionStore(context: Context) :
         icon: String,
         template: String,
         fallbackUrl: String?,
-        trustedScheme: Boolean,
-        targetPackage: String? = null
+        trustedScheme: Boolean)
     ) {
         val values = ContentValues().apply {
             put("name", name)
@@ -239,7 +231,6 @@ class ActionStore(context: Context) :
             put("template", template)
             put("fallback_url", fallbackUrl)
             put("trusted_scheme", if (trustedScheme) 1 else 0)
-            put("target_package", targetPackage)
             put("updated_at", System.currentTimeMillis())
         }
         writableDatabase.update("actions", values, "id = ?", arrayOf(id.toString()))

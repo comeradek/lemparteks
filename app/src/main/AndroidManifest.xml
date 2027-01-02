@@ -4,7 +4,6 @@
 
     <!-- Melihat app yang bisa diluncurkan, untuk daftar Quicklaunch. -->
     <queries>
-        <package android:name="com.brave.browser" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
